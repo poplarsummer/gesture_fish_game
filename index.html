@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#082b3b"><title>浅水礁区 · 大鱼吃小鱼</title></head>
+<body>
+<main>
+  <canvas aria-label="浅水礁区游戏水域"></canvas>
+  <header>
+    <div><h1>浅水礁区</h1><p>移动鼠标或拖动手指来游动</p></div>
+    <section aria-label="成长进度"><strong id="size"></strong><progress max="36" value="18" aria-label="体型"></progress><p id="objective" role="status"></p></section>
+  </header>
+  <footer><span class="safe">◆ 可吞食</span><span class="danger">▲ 捕食者</span><button id="hand-toggle" type="button" aria-pressed="false">开启手势</button><button id="restart" type="button">重开</button><p id="hand-status" role="status"></p></footer>
+  <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button></div></div>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

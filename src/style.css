@@ -1,0 +1,30 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #082b3b; color: #fff; font-family: system-ui, sans-serif }
+main { position: relative; height: 100dvh; min-height: 300px; overflow: hidden }
+canvas { display: block; width: 100%; height: 100%; touch-action: none }
+header, footer { position: absolute; left: 0; right: 0; display: flex; gap: 12px; align-items: center; padding: clamp(12px, 3vw, 34px); pointer-events: none }
+header { top: 0; align-items: flex-start; justify-content: space-between; background: linear-gradient(#062b3bdd, transparent) }
+footer { bottom: 0; background: linear-gradient(transparent, #052735ee) }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(22px, 4vw, 44px); letter-spacing: .08em }
+p { font-size: .875rem; margin-top: 5px; color: #d5f6f4 }
+section { padding: 10px 12px; border: 1px solid #a5ecdf66; border-radius: 12px; background: #073748e8 }
+progress { display: block; width: 100%; height: 8px; margin: 6px 0; accent-color: #89ffd9 }
+.safe { color: #a0ffdc }
+.danger { color: #ffd3a4 }
+button { pointer-events: auto; cursor: pointer; font: inherit; font-weight: 700; border: 0; border-radius: 100px; background: #c1ffea; color: #073b42; padding: 8px 17px }
+footer button { margin-left: auto }
+#result { position: absolute; inset: 0; display: grid; place-items: center; background: #042b40aa; padding: 20px }
+#result[hidden] { display: none }
+.panel { padding: 28px; text-align: center; background: #0a3b4c; border: 1px solid #9eead8; border-radius: 20px }
+.panel button { margin-top: 20px }
+footer { flex-wrap: wrap }
+#hand-toggle { margin-left: auto }
+#restart { margin-left: 0 }
+#hand-status { flex-basis: 100%; margin-top: 0; text-align: right }
+#hand-status:empty { display: none }
+@media (max-width: 460px) {
+  footer { gap: 7px }
+  footer button { padding-inline: 10px }
+  footer span { font-size: .875rem }
+}
