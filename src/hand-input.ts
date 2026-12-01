@@ -3,9 +3,15 @@ import { height, width, type Point } from './game'
 
 const assets = import.meta.env.BASE_URL
 const sampleInterval = 1000 / 20
-const trackingTimeout = 160
+const trackingTimeout = 180
+const insetX = 0.13
+const insetY = 0.12
+const clamp = (value: number) => Math.max(0, Math.min(1, value))
+const mapAxis = (value: number, inset: number) => clamp((value - inset) / (1 - 2 * inset))
 
-export function createHandInput(button: HTMLButtonElement, status: HTMLElement) {
+export function createHandInput(button: HTMLButtonElement, status: HTMLElement, preview: HTMLDetailsElement) {
+  const feed = preview.querySelector('video')!
+  const marker = preview.querySelector<HTMLElement>('.hand-tip')!
   let session: AbortController | null = null
   let stream: MediaStream | null = null
   let detector: HandLandmarker | null = null
@@ -24,7 +30,10 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement) 
     session = null
     stream?.getTracks().forEach(track => track.stop())
     stream = null
-    if (video) video.srcObject = null
+    feed.srcObject = null
+    preview.hidden = true
+    preview.open = false
+    marker.hidden = true
     video = null
     detector?.close()
     detector = null
@@ -58,11 +67,10 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement) 
           if (!current.signal.aborted) stop('摄像头已断开，仍可用鼠标或触屏')
         })
       })
-      const feed = document.createElement('video')
-      feed.muted = true
-      feed.playsInline = true
       feed.srcObject = input
       video = feed
+      preview.hidden = false
+      preview.open = true
       await feed.play()
       if (current.signal.aborted) return
       failure = '手势模型加载失败，仍可用鼠标或触屏'
@@ -73,6 +81,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement) 
       const model = await HandLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: assets + 'models/hand_landmarker.task' },
         runningMode: 'VIDEO',
+        minTrackingConfidence: 0.4,
         numHands: 1,
       })
       if (current.signal.aborted) {
@@ -94,11 +103,20 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement) 
       try {
         const tip = detector.detectForVideo(video, now).landmarks[0]?.[8]
         if (tip) {
-          const x = Math.max(0, Math.min(1, 1 - tip.x)) * width
-          const y = Math.max(0, Math.min(1, tip.y)) * height
-          target = target && now - lastSeen <= trackingTimeout
-            ? { x: target.x + (x - target.x) * 0.42, y: target.y + (y - target.y) * 0.42 }
-            : { x, y }
+          const rawX = clamp(1 - tip.x)
+          const rawY = clamp(tip.y)
+          const x = mapAxis(rawX, insetX) * width
+          const y = mapAxis(rawY, insetY) * height
+          if (target && now - lastSeen <= trackingTimeout) {
+            const distance = Math.hypot((x - target.x) / width, (y - target.y) / height)
+            const timeConstant = 95 - 72 * clamp(distance / 0.14)
+            const blend = 1 - Math.exp(-(now - lastSeen) / timeConstant)
+            target = { x: target.x + (x - target.x) * blend, y: target.y + (y - target.y) * blend }
+          } else {
+            target = { x, y }
+          }
+          marker.style.left = `${rawX * 100}%`
+          marker.style.top = `${rawY * 100}%`
           lastSeen = now
         }
       } catch {
@@ -107,11 +125,12 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement) 
       }
     }
     const tracked = now - lastSeen <= trackingTimeout
+    marker.hidden = !tracked
     report(tracked ? '正在追踪食指' : '将一只手放进摄像头画面')
     return tracked ? target : null
   }
 
   button.addEventListener('click', () => session ? stop() : void start())
   window.addEventListener('pagehide', () => stop())
-  return { sample }
+  return { sample, isTrackingMode: () => detector !== null }
 }

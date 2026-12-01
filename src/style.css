@@ -28,3 +28,10 @@ footer { flex-wrap: wrap }
   footer button { padding-inline: 10px }
   footer span { font-size: .875rem }
 }
+#hand-preview { position: absolute; bottom: 78px; left: clamp(12px, 3vw, 34px); width: min(25vw, 168px); min-width: 104px; background: #073748e8; border: 1px solid #a5ecdf66; border-radius: 10px; overflow: hidden }
+#hand-preview summary { padding: 4px 8px; font-size: .875rem; cursor: pointer }
+.hand-feed { position: relative }
+.hand-feed video { display: block; width: 100%; transform: scaleX(-1) }
+.hand-bounds, .hand-tip { position: absolute; pointer-events: none }
+.hand-bounds { inset: 12% 13%; border: 1px dashed #e0fff2a8 }
+.hand-tip { width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: #d7fff3; border: 2px solid #082b3b }

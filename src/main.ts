@@ -9,7 +9,7 @@ const progress = document.querySelector('progress')!
 const objective = document.querySelector('#objective')!
 const result = document.querySelector<HTMLDivElement>('#result')!
 const replay = result.querySelector('button')!
-const hand = createHandInput(document.querySelector<HTMLButtonElement>('#hand-toggle')!, document.querySelector('#hand-status')!)
+const hand = createHandInput(document.querySelector<HTMLButtonElement>('#hand-toggle')!, document.querySelector('#hand-status')!, document.querySelector<HTMLDetailsElement>('#hand-preview')!)
 let game = createGame()
 let target: Point | null = null
 let pointer: number | null = null
@@ -149,7 +149,7 @@ function drawFish(fish: Fish, player = false) {
   ctx.restore()
 }
 
-function draw() {
+function draw(handTarget: Point | null) {
   reef()
   const open = game.player.r >= goal
   ctx.save()
@@ -168,6 +168,12 @@ function draw() {
   ctx.fillText(open ? '出口' : '未开启', 0, 0)
   ctx.restore()
   for (const fish of game.fish) drawFish(fish)
+  if (handTarget && game.status === 'playing') {
+    const x = Math.max(10, Math.min(width - 10, handTarget.x))
+    const y = Math.max(10, Math.min(height - 10, handTarget.y))
+    ellipse(x, y, 8, 8, '#082b3bcc')
+    ellipse(x, y, 4, 4, '#d7fff3')
+  }
   drawFish(game.player, true)
 }
 
@@ -175,10 +181,11 @@ let previous = performance.now()
 function frame(now: number) {
   const before = game.player.r
   const handTarget = hand.sample(now)
-  step(game, handTarget ?? target, Math.min((now - previous) / 1000, 0.05))
+  const activeTarget = hand.isTrackingMode() && pointer === null ? handTarget : target
+  step(game, activeTarget, Math.min((now - previous) / 1000, 0.05))
   previous = now
   if (before !== game.player.r) updateHud()
-  draw()
+  draw(pointer === null ? handTarget : null)
   if (game.status !== 'playing' && result.hidden) {
     const won = game.status === 'won'
     result.querySelector('h2')!.textContent = won ? '浅水礁区通关' : '被大鱼吃掉了'
