@@ -35,16 +35,34 @@ export const lightCooldown = 6
 
 export type Point = { x: number; y: number }
 export type Fish = Point & { r: number; angle: number; color: string }
-type WildFish = Fish & { home: Point; phase: number; range: number; glow?: boolean; rare?: boolean }
+type Behavior = 'patrol' | 'school' | 'hunter' | 'rare'
+type WildFish = Fish & {
+  home: Point
+  phase: number
+  range: number
+  behavior: Behavior
+  offset: Point
+  rush: Point
+  windupUntil: number
+  dashUntil: number
+  retryAt: number
+  glow?: boolean
+  rare?: boolean
+}
+export const fishBodyDepth = 0.61
+export const biteDuration = 0.32
 export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 
 export function createGame(level: Level = 0, entrySize = initialSize) {
-  const wild = (x: number, y: number, r: number, phase: number, range: number, color: string): WildFish =>
-    ({ x, y, home: { x, y }, r, phase, range, color, angle: 0 })
+  const wild = (x: number, y: number, r: number, phase: number, range: number, color: string, behavior: Behavior = 'patrol'): WildFish =>
+    ({
+      x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior,
+      offset: { x: 0, y: 0 }, rush: { x: 0, y: 0 }, windupUntil: 0, dashUntil: 0, retryAt: 0,
+    })
   const reef = [
     ...[[218, 299], [277, 368], [325, 282], [373, 358], [438, 287], [481, 367], [560, 303], [628, 381]]
-      .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed')),
-    wild(408, 184, 17, 1.5, 79, '#efa76b'),
+      .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed', i >= 3 ? 'school' : 'patrol')),
+    wild(408, 184, 17, 1.5, 79, '#efa76b', 'hunter'),
     wild(554, 462, 19, 1.2, 53, '#c2a3ee'),
     wild(765, 227, 24, 3, 64, '#c2a3ee'),
     wild(595, 116, 41, 2, 140, '#e58055'),
@@ -57,7 +75,7 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     wild(610, 411, 16, 2, 35, '#bde59c'),
     wild(596, 319, 23, 1.2, 29, '#e7bf84'),
     wild(810, 132, 32, 0.8, 43, '#d39d68'),
-    wild(715, 227, 62, 2, 128, '#dc866c'),
+    wild(715, 227, 62, 2, 128, '#dc866c', 'hunter'),
     wild(654, 450, 58, 4, 114, '#e0a277'),
   ]
   const trench = [
@@ -70,12 +88,12 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
   ]
   const ocean = [
     ...[[250, 179], [329, 203], [392, 156], [542, 334], [613, 317], [690, 345]]
-      .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed')),
+      .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed', 'school')),
     wild(588, 233, 23, 0, 33, '#e5aa75'),
     wild(824, 256, 30, 1.3, 38, '#d7bf93'),
     wild(685, 169, 61, 1, 111, '#e29b71'),
     wild(796, 406, 63, 4, 80, '#e6947c'),
-    { ...wild(499, 524, 16, 1, 22, '#ffd98b'), rare: true },
+    { ...wild(499, 524, 16, 1, 22, '#ffd98b', 'rare'), rare: true },
   ]
   return {
     level,
@@ -89,13 +107,13 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     lightUntil: 0,
     status: 'playing' as Status,
     elapsed: 0,
-    flash: 0,
+    bites: [] as { fish: Fish; age: number }[],
   }
 }
 
 export function relation(player: Fish, fish: Fish) {
-  if (fish.r <= player.r * 0.8) return 'prey'
-  if (player.r <= fish.r * 0.8) return 'danger'
+  if (fish.r <= player.r * 0.9) return 'prey'
+  if (player.r <= fish.r * 0.9) return 'danger'
   return 'neutral'
 }
 
@@ -140,10 +158,70 @@ export function canSwim(game: Game, x: number, y: number) {
   })
 }
 
+function bodyReach(fish: Fish, direction: number) {
+  const angle = direction - fish.angle
+  return fish.r / Math.hypot(Math.cos(angle), Math.sin(angle) / fishBodyDepth)
+}
+
+export function bodiesTouch(a: Fish, b: Fish) {
+  const dx = a.x - b.x
+  const dy = a.y - b.y
+  const direction = Math.atan2(dy, dx)
+  return Math.hypot(dx, dy) < bodyReach(a, direction) + bodyReach(b, direction)
+}
+
+function moveWild(fish: WildFish, game: Game, dt: number) {
+  const time = game.elapsed * (fish.r > 40 ? 0.78 : 1.3) + fish.phase
+  const x = fish.home.x + Math.sin(time) * fish.range
+  const y = fish.home.y + Math.cos(time) * (fish.behavior === 'school' ? 13 : 23)
+  const dx = game.player.x - fish.x
+  const dy = game.player.y - fish.y
+  const distance = Math.hypot(dx, dy)
+  const state = relation(game.player, fish)
+  const now = game.elapsed
+  if (fish.behavior === 'hunter' && state === 'danger' && distance > 0 && distance < 115 && now >= fish.retryAt) {
+    fish.rush = { x: dx / distance, y: dy / distance }
+    fish.windupUntil = now + .42
+    fish.dashUntil = fish.windupUntil + .34
+    fish.retryAt = fish.dashUntil + 1.5
+  }
+
+  const windingUp = now < fish.windupUntil
+  const dashing = !windingUp && now < fish.dashUntil
+  const fleeing = (fish.behavior === 'school' || fish.behavior === 'rare') && state === 'prey' && distance > 0 && distance < 70
+  if (windingUp) {
+    fish.offset = { x: fish.x - x, y: fish.y - y }
+  } else if (dashing) {
+    fish.offset.x += fish.rush.x * 192 * dt
+    fish.offset.y += fish.rush.y * 192 * dt
+  } else if (fleeing) {
+    const limit = fish.rare ? 28 : 36
+    fish.offset.x = clamp(fish.offset.x - dx / distance * 110 * dt, -limit, limit)
+    fish.offset.y = clamp(fish.offset.y - dy / distance * 110 * dt, -limit, limit)
+  } else {
+    const returnRate = Math.exp(-2.5 * dt)
+    fish.offset.x *= returnRate
+    fish.offset.y *= returnRate
+  }
+
+  const oldX = fish.x
+  const oldY = fish.y
+  if (!windingUp) {
+    fish.x = clamp(x + fish.offset.x, fish.r, width - fish.r)
+    fish.y = clamp(y + fish.offset.y, fish.r, height - fish.r)
+  }
+  if (windingUp || dashing) {
+    fish.angle = Math.atan2(fish.rush.y, fish.rush.x)
+  } else if (Math.hypot(fish.x - oldX, fish.y - oldY) > 0.02) {
+    fish.angle = Math.atan2(fish.y - oldY, fish.x - oldX)
+  }
+}
+
 export function step(game: Game, target: Point | null, dt: number, steeringByHand = false) {
   if (game.status !== 'playing') return
   game.elapsed += dt
-  game.flash = Math.max(0, game.flash - dt)
+  for (const bite of game.bites) bite.age += dt
+  game.bites = game.bites.filter(bite => bite.age < biteDuration)
   const { player } = game
   if (target) {
     const dx = target.x - player.x
@@ -171,11 +249,8 @@ export function step(game: Game, target: Point | null, dt: number, steeringByHan
   }
   const touching: WildFish[] = []
   for (const fish of game.fish) {
-    const time = game.elapsed * (fish.r > 40 ? 0.78 : 1.3) + fish.phase
-    fish.x = fish.home.x + Math.sin(time) * fish.range
-    fish.y = fish.home.y + Math.cos(time) * 23
-    fish.angle = Math.cos(time) >= 0 ? 0 : Math.PI
-    if (Math.hypot(fish.x - player.x, fish.y - player.y) < (fish.r + player.r) * 0.86) touching.push(fish)
+    moveWild(fish, game, dt)
+    if (bodiesTouch(player, fish)) touching.push(fish)
   }
   if (touching.some(fish => relation(player, fish) === 'danger')) {
     game.status = 'lost'
@@ -189,7 +264,7 @@ export function step(game: Game, target: Point | null, dt: number, steeringByHan
     const sizeLimit = [33, 51, 60, 51][game.level]
     const growth = eaten.reduce((total, fish) => total + (fish.rare ? 5 : clamp(Math.round(fish.r / 4), 2, 7)), 0)
     player.r = Math.min(sizeLimit, player.r + growth)
-    game.flash = 0.36
+    game.bites.push(...eaten.map(fish => ({ fish: { ...fish }, age: 0 })))
   }
   if (exitOpen(game)) {
     const gate = levelGates(game.level).find(gate => Math.hypot(player.x - gate.x, player.y - gate.y) < gate.r)

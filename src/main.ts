@@ -1,7 +1,7 @@
 import './style.css'
 import { version } from '../package.json'
 import { createHandInput } from './hand-input'
-import { activateLight, createGame, currentBands, exitOpen, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, relation, routeGoal, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
+import { activateLight, biteDuration, createGame, currentBands, exitOpen, fishBodyDepth, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, routeGoal, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
 
 document.querySelector('#version')!.textContent = `v${version}`
 const canvas = document.querySelector('canvas')!
@@ -66,7 +66,7 @@ function updateHud() {
   heading.textContent = levelNames[game.level]
   document.querySelector('header p')!.textContent = game.level === 2
     ? '捏合食指与拇指，或点击探照'
-    : '移动鼠标、拖动手指或用食指指向目标'
+    : game.level === 0 ? '看鱼身大小，吃小鱼、躲大鱼' : '移动鼠标、拖动手指或用食指指向目标'
   size.textContent = `${growthStage(game.player.r)} · 体型 ${game.player.r}`
   const targetSize = game.level === 0 ? goal : routeGoal
   progress.hidden = game.level === 2 || exitOpen(game)
@@ -162,28 +162,39 @@ function reef() {
   }
 }
 
-function drawFish(fish: Fish, player = false) {
-  const state = relation(game.player, fish)
+function drawFish(fish: Fish, player = false, windingUp = false) {
   const r = fish.r
   ctx.save()
   ctx.translate(fish.x, fish.y)
-  if (player || state !== 'neutral') {
-    const color = player ? '#fff1a3' : state === 'prey' ? '#a0ffdc' : '#ffd3a4'
-    const y = -r - 11
-    shape(state === 'danger' && !player ? [[0, y - 7], [-7, y + 4], [7, y + 4]] :
-      [[0, y - 6], [-6, y], [0, y + 6], [6, y]], color)
-  }
   ctx.rotate(fish.angle)
-  if (player) ellipse(0, 0, r + 2, r * .61 + 2, '#fff2ae')
-  if (player && game.flash > 0) ellipse(0, 0, r + 12, r + 12, '#bbffe94d')
-  const wag = Math.sin(game.elapsed * 12 + fish.r) * r * 0.16
+  if (player) ellipse(0, 0, r + 2, r * fishBodyDepth + 2, '#fff2ae')
+  const wag = Math.sin(game.elapsed * (windingUp ? 37 : 12) + fish.r) * r * (windingUp ? .38 : .16)
   shape([[-r * .66, 0], [-r * 1.52 + wag, -r * .56], [-r * 1.52 + wag, r * .56]], fish.color)
   shape([[-r * .49, -r * .45], [-r * .17, -r * .91], [r * .35, -r * .48]], fish.color)
-  ellipse(0, 0, r, r * .61, fish.color)
+  ellipse(0, 0, r, r * fishBodyDepth, fish.color)
   ellipse(-r * .08, r * .23, r * .59, r * .19, '#ffffff36')
   ellipse(r * .54, -r * .16, r * .16, r * .16, '#fff9e2')
   ellipse(r * .59, -r * .16, r * .09, r * .09, '#092b39')
   ctx.restore()
+}
+
+function drawBites() {
+  for (const bite of game.bites) {
+    const phase = bite.age / biteDuration
+    const { fish } = bite
+    const x = fish.x + (game.player.x - fish.x) * phase
+    const y = fish.y + (game.player.y - fish.y) * phase
+    ctx.save()
+    ctx.globalAlpha = (1 - phase) * .75
+    drawFish({ ...fish, x, y, r: Math.max(1, fish.r * (1 - phase)) })
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3 + fish.angle
+      const distance = fish.r * .4 + phase * (fish.r + 22)
+      ellipse(fish.x + Math.cos(angle) * distance, fish.y + Math.sin(angle) * distance - phase * 12,
+        2 + i % 2, 2 + i % 2, '#d9fff4')
+    }
+    ctx.restore()
+  }
 }
 
 function drawKelp() {
@@ -282,8 +293,9 @@ function draw(handTarget: Point | null) {
   for (const gate of levelGates(game.level)) drawGate(gate, exitOpen(game))
   for (const fish of game.fish) {
     if (fish.rare) ellipse(fish.x, fish.y, fish.r + 9, fish.r + 9, '#ffd98b48')
-    drawFish(fish)
+    drawFish(fish, false, game.elapsed < fish.windupUntil)
   }
+  drawBites()
   if (game.level === 1) drawKelp()
   if (game.level === 2) drawDarkness()
   if (handTarget && game.status === 'playing') {
@@ -317,7 +329,7 @@ function frame(now: number) {
   if (game.status !== 'playing' && result.hidden) {
     const won = game.status === 'won'
     result.querySelector('h2')!.textContent = won ? '三关通关' : '被大鱼吃掉了'
-    result.querySelector('p')!.textContent = won ? '你找齐了发光猎物，游出了微光带。' : '留意带三角标记的捕食者。'
+    result.querySelector('p')!.textContent = won ? '你找齐了发光猎物，游出了微光带。' : '留意对方鱼身的大小，以及冲刺前快速摆动的尾巴。'
     replay.textContent = won ? '再玩一次' : '重试本关'
     result.hidden = false
     replay.focus()
