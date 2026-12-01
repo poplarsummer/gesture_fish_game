@@ -3,24 +3,54 @@ export const width = 1000
 export const height = 640
 export const exit = { x: 938, y: 322, r: 47 }
 
+export const levelNames = ['浅水礁区', '海藻林', '微光带'] as const
+type Level = 0 | 1 | 2
+export const kelpRoots = [
+  { x: 414, y: 110, w: 62, h: 168 },
+  { x: 414, y: 362, w: 62, h: 166 },
+]
+export const glowGoal = 3
+export const lightDuration = 3
+export const lightCooldown = 6
+
 export type Point = { x: number; y: number }
 export type Fish = Point & { r: number; angle: number; color: string }
-type WildFish = Fish & { home: Point; phase: number; range: number }
-export type Status = 'playing' | 'lost' | 'won'
+type WildFish = Fish & { home: Point; phase: number; range: number; glow?: boolean }
+export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 
-export function createGame() {
+export function createGame(level: Level = 0, entrySize = 18) {
   const wild = (x: number, y: number, r: number, phase: number, range: number, color: string): WildFish =>
     ({ x, y, home: { x, y }, r, phase, range, color, angle: 0 })
-  return {
-    player: { x: 138, y: 320, r: 18, angle: 0, color: '#ffd476' } satisfies Fish,
-    fish: [
-      ...[[250, 253], [321, 380], [435, 252], [495, 353], [603, 280], [677, 396], [790, 339], [418, 454], [284, 472]]
+  const reef = [
+    ...[[250, 253], [321, 380], [435, 252], [495, 353], [603, 280], [677, 396], [790, 339], [418, 454], [284, 472]]
         .map(([x, y], i) => wild(x, y, 10 + i % 3, i * 1.7, 35, i % 2 ? '#86edef' : '#ed9aab')),
-      wild(570, 463, 22, 1.2, 57, '#c2a3ee'),
-      wild(765, 227, 25, 3, 64, '#c2a3ee'),
-      wild(595, 161, 46, 2, 195, '#e58055'),
-      wild(790, 489, 49, 0.4, 126, '#ed8b73'),
-    ],
+    wild(570, 463, 22, 1.2, 57, '#c2a3ee'),
+    wild(765, 227, 25, 3, 64, '#c2a3ee'),
+    wild(595, 161, 46, 2, 195, '#e58055'),
+    wild(790, 489, 49, 0.4, 126, '#ed8b73'),
+  ]
+  const forest = [
+    wild(238, 211, 15, 0, 34, '#bde59c'),
+    wild(270, 406, 18, 1, 28, '#95d7b6'),
+    wild(316, 161, 13, 2, 20, '#a4d497'),
+    wild(610, 411, 16, 2, 35, '#bde59c'),
+    wild(715, 227, 62, 2, 128, '#dc866c'),
+    wild(654, 450, 58, 4, 114, '#e0a277'),
+  ]
+  const trench = [
+    ...[[285, 230], [498, 391], [755, 276]].map(([x, y], i) =>
+      ({ ...wild(x, y, 12, i * 2, 24, '#baf5ff'), glow: true })),
+    wild(438, 128, 63, 1, 100, '#9d68ab'),
+    wild(760, 502, 67, 2, 103, '#a36896'),
+  ]
+  return {
+    level,
+    entrySize,
+    player: { x: 138, y: 320, r: entrySize, angle: 0, color: '#ffd476' } satisfies Fish,
+    fish: [reef, forest, trench][level],
+    glowCaught: 0,
+    lightReadyAt: 0,
+    lightUntil: 0,
     status: 'playing' as Status,
     elapsed: 0,
     flash: 0,
@@ -33,9 +63,40 @@ export function relation(player: Fish, fish: Fish) {
   return 'neutral'
 }
 
+type Game = ReturnType<typeof createGame>
+
+export function exitOpen(game: Game) {
+  return game.level === 0 ? game.player.r >= goal : game.level === 1 || game.glowCaught >= glowGoal
+}
+
+export function nextLevel(game: Game) {
+  if (game.status === 'cleared' && game.level < 2) {
+    return createGame(game.level === 0 ? 1 : 2, game.player.r)
+  }
+  return game
+}
+
+export function activateLight(game: Game) {
+  if (game.level !== 2 || game.status !== 'playing' || game.elapsed < game.lightReadyAt) return
+  game.lightUntil = game.elapsed + lightDuration
+  game.lightReadyAt = game.elapsed + lightCooldown
+}
+
+export function sightRadius(game: Game) {
+  return game.elapsed < game.lightUntil ? 289 : 116
+}
+
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-export function step(game: ReturnType<typeof createGame>, target: Point | null, dt: number, steeringByHand = false) {
+export function canSwim(game: Game, x: number, y: number) {
+  return game.level !== 1 || kelpRoots.every(root => {
+    const dx = x - clamp(x, root.x, root.x + root.w)
+    const dy = y - clamp(y, root.y, root.y + root.h)
+    return Math.hypot(dx, dy) >= game.player.r
+  })
+}
+
+export function step(game: Game, target: Point | null, dt: number, steeringByHand = false) {
   if (game.status !== 'playing') return
   game.elapsed += dt
   game.flash = Math.max(0, game.flash - dt)
@@ -54,8 +115,10 @@ export function step(game: ReturnType<typeof createGame>, target: Point | null, 
       const approachRate = steeringByHand ? 9 : 6
       const headingError = steeringByHand ? delta - turn : delta
       const speed = Math.min(maxSpeed, distance * approachRate) * Math.max(0, Math.cos(headingError))
-      player.x = clamp(player.x + Math.cos(player.angle) * speed * dt, player.r, width - player.r)
-      player.y = clamp(player.y + Math.sin(player.angle) * speed * dt, player.r, height - player.r)
+      const nextX = clamp(player.x + Math.cos(player.angle) * speed * dt, player.r, width - player.r)
+      const nextY = clamp(player.y + Math.sin(player.angle) * speed * dt, player.r, height - player.r)
+      if (canSwim(game, nextX, player.y)) player.x = nextX
+      if (canSwim(game, player.x, nextY)) player.y = nextY
     }
   }
   const touching: WildFish[] = []
@@ -73,8 +136,11 @@ export function step(game: ReturnType<typeof createGame>, target: Point | null, 
   const eaten = touching.filter(fish => relation(player, fish) === 'prey')
   if (eaten.length) {
     game.fish = game.fish.filter(fish => !eaten.includes(fish))
-    player.r = Math.min(goal, player.r + eaten.length * 3)
+    game.glowCaught += eaten.filter(fish => fish.glow).length
+    player.r = Math.min(game.level === 0 ? goal : 48, player.r + eaten.length * 3)
     game.flash = 0.36
   }
-  if (player.r >= goal && Math.hypot(player.x - exit.x, player.y - exit.y) < exit.r) game.status = 'won'
+  if (exitOpen(game) && Math.hypot(player.x - exit.x, player.y - exit.y) < exit.r) {
+    game.status = game.level === 2 ? 'won' : 'cleared'
+  }
 }

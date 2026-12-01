@@ -35,3 +35,9 @@ footer { flex-wrap: wrap }
 .hand-bounds, .hand-tip { position: absolute; pointer-events: none }
 .hand-bounds { inset: 12% 13%; border: 1px dashed #e0fff2a8 }
 .hand-tip { width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: #d7fff3; border: 2px solid #082b3b }
+#light:disabled { opacity: .65; cursor: default }
+#light, #restart { margin-left: 0 }
+progress[hidden] { display: none }
+@media (max-width: 460px) {
+  #hand-preview { bottom: 104px }
+}

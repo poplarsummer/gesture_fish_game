@@ -1,4 +1,5 @@
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
+import { createPinch } from './pinch'
 import { height, width, type Point } from './game'
 
 const assets = import.meta.env.BASE_URL
@@ -12,6 +13,7 @@ const mapAxis = (value: number, inset: number) => clamp((value - inset) / (1 - 2
 export function createHandInput(button: HTMLButtonElement, status: HTMLElement, preview: HTMLDetailsElement) {
   const feed = preview.querySelector('video')!
   const marker = preview.querySelector<HTMLElement>('.hand-tip')!
+  const pinch = createPinch()
   let session: AbortController | null = null
   let stream: MediaStream | null = null
   let detector: HandLandmarker | null = null
@@ -26,6 +28,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
   }
 
   function stop(message = '可用鼠标或触屏操作') {
+    pinch.reset()
     session?.abort()
     session = null
     stream?.getTracks().forEach(track => track.stop())
@@ -101,8 +104,11 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
       lastSample = now
       lastVideoTime = video.currentTime
       try {
-        const tip = detector.detectForVideo(video, now).landmarks[0]?.[8]
-        if (tip) {
+        const landmarks = detector.detectForVideo(video, now).landmarks[0]
+        const tip = landmarks?.[8]
+        if (tip && landmarks) {
+          const aspect = video.videoWidth / video.videoHeight
+          pinch.sample(landmarks, aspect)
           const rawX = clamp(1 - tip.x)
           const rawY = clamp(tip.y)
           const x = mapAxis(rawX, insetX) * width
@@ -132,5 +138,5 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
 
   button.addEventListener('click', () => session ? stop() : void start())
   window.addEventListener('pagehide', () => stop())
-  return { sample, isTrackingMode: () => detector !== null }
+  return { sample, takePinch: pinch.take, isTrackingMode: () => detector !== null }
 }

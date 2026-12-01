@@ -1,6 +1,6 @@
 import './style.css'
 import { createHandInput } from './hand-input'
-import { createGame, exit, goal, height, relation, step, width, type Fish, type Point } from './game'
+import { activateLight, createGame, exit, exitOpen, glowGoal, goal, height, kelpRoots, levelNames, nextLevel, relation, sightRadius, step, width, type Fish, type Point } from './game'
 
 const canvas = document.querySelector('canvas')!
 const ctx = canvas.getContext('2d')!
@@ -8,6 +8,8 @@ const size = document.querySelector('#size')!
 const progress = document.querySelector('progress')!
 const objective = document.querySelector('#objective')!
 const result = document.querySelector<HTMLDivElement>('#result')!
+const heading = document.querySelector('h1')!
+const light = document.querySelector<HTMLButtonElement>('#light')!
 const replay = result.querySelector('button')!
 const hand = createHandInput(document.querySelector<HTMLButtonElement>('#hand-toggle')!, document.querySelector('#hand-status')!, document.querySelector<HTMLDetailsElement>('#hand-preview')!)
 let game = createGame()
@@ -59,22 +61,41 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as cons
 }
 
 function updateHud() {
-  size.textContent = `体型 ${game.player.r} / ${goal}`
+  heading.textContent = levelNames[game.level]
+  document.querySelector('header p')!.textContent = game.level === 2
+    ? '捏合食指与拇指，或点击探照'
+    : '移动鼠标、拖动手指或用食指指向目标'
+  size.textContent = game.level === 0 ? `体型 ${game.player.r} / ${goal}` : `体型 ${game.player.r}`
+  progress.hidden = game.level !== 0
   progress.value = game.player.r
-  objective.textContent = game.player.r >= goal ? '出口已开启 · 游向光环' : '吞食小鱼，开启出口'
+  objective.textContent = [
+    exitOpen(game) ? '出口已开启 · 游向光环' : '吞食小鱼，开启出口',
+    '穿过海藻林 · 长大后绕过窄道',
+    exitOpen(game) ? '出口已开启 · 游向光环' : `发光猎物 ${game.glowCaught} / ${glowGoal}`,
+  ][game.level]
+  light.hidden = game.level !== 2
 }
 
-function restart() {
+function updateLight() {
+  if (light.hidden) return
+  const remaining = Math.ceil(game.lightReadyAt - game.elapsed)
+  const label = game.elapsed < game.lightUntil ? '探照开启' : remaining > 0 ? `冷却 ${remaining} 秒` : '探照'
+  if (light.textContent !== label) light.textContent = label
+  light.disabled = remaining > 0
+}
+light.addEventListener('click', () => activateLight(game))
+
+function restart(level = game.level, entrySize = game.entrySize) {
   const fromResult = !result.hidden
-  game = createGame()
+  game = createGame(level, entrySize)
   target = null
   pointer = null
   result.hidden = true
   updateHud()
   if (fromResult) document.querySelector<HTMLButtonElement>('#restart')!.focus()
 }
-document.querySelector('#restart')!.addEventListener('click', restart)
-replay.addEventListener('click', restart)
+document.querySelector('#restart')!.addEventListener('click', () => restart(0, 18))
+replay.addEventListener('click', () => game.status === 'lost' ? restart() : restart(0, 18))
 updateHud()
 
 function ellipse(x: number, y: number, rx: number, ry: number, color: string) {
@@ -94,14 +115,19 @@ function shape(points: number[][], color: string) {
 function reef() {
   const time = game.elapsed
   const water = ctx.createLinearGradient(0, 0, 0, height)
-  water.addColorStop(0, '#238eaa')
-  water.addColorStop(0.45, '#12627c')
-  water.addColorStop(1, '#082b3b')
+  const colors = [
+    ['#238eaa', '#12627c', '#082b3b'],
+    ['#387b64', '#164e48', '#092f37'],
+    ['#163753', '#10223e', '#080e23'],
+  ][game.level]
+  water.addColorStop(0, colors[0])
+  water.addColorStop(0.45, colors[1])
+  water.addColorStop(1, colors[2])
   const horizontal = viewport.x / viewport.scale
   const vertical = viewport.y / viewport.scale
   ctx.fillStyle = water
   ctx.fillRect(-horizontal - 1, -vertical - 1, width + horizontal * 2 + 2, height + vertical * 2 + 2)
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; game.level === 0 && i < 8; i++) {
     const x = i * 145 + 18 * Math.sin(time * .4 + i)
     shape([[x, 0], [x + 48, 0], [x + 264, 560], [x + 120, 560]], '#b5fff210')
   }
@@ -149,9 +175,51 @@ function drawFish(fish: Fish, player = false) {
   ctx.restore()
 }
 
+function drawKelp() {
+  for (const root of kelpRoots) {
+    ctx.fillStyle = '#214f3f'
+    ctx.fillRect(root.x, root.y, root.w, root.h)
+    for (let i = 0; i < 6; i++) {
+      const x = root.x + i * 13
+      const y = root.y + root.h
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.bezierCurveTo(x - 38, y - 48, x + 36, root.y + 44, x + Math.sin(game.elapsed * 1.6 + i) * 13, root.y)
+      ctx.lineWidth = 12
+      ctx.strokeStyle = i % 2 ? '#4b9366' : '#367953'
+      ctx.stroke()
+    }
+  }
+  for (const x of [560, 620, 680, 745, 810]) {
+    for (const y of [222, 491]) {
+      const covered = Math.hypot(game.player.x - x, game.player.y - y) > 103
+      ellipse(x, y, 42, 47, covered ? '#164e48ee' : '#31785565')
+      ellipse(x + 13, y - 20, 10, 34, '#4e8a6277')
+    }
+  }
+}
+
+function drawDarkness() {
+  const { x, y } = game.player
+  const radius = sightRadius(game)
+  const lightFalloff = ctx.createRadialGradient(x, y, radius * .45, x, y, radius)
+  lightFalloff.addColorStop(0, '#05091600')
+  lightFalloff.addColorStop(1, '#050916f5')
+  const horizontal = viewport.x / viewport.scale
+  const vertical = viewport.y / viewport.scale
+  ctx.fillStyle = lightFalloff
+  ctx.fillRect(-horizontal, -vertical, width + horizontal * 2, height + vertical * 2)
+  for (const fish of game.fish) {
+    if (fish.glow) {
+      ellipse(fish.x, fish.y, 18, 18, '#98e5ff29')
+      ellipse(fish.x, fish.y, 5, 5, '#baf5ff')
+    }
+  }
+}
+
 function draw(handTarget: Point | null) {
   reef()
-  const open = game.player.r >= goal
+  const open = exitOpen(game)
   ctx.save()
   ctx.translate(exit.x, exit.y)
   ellipse(0, 0, exit.r, exit.r, open ? '#79ffd83d' : '#052c4266')
@@ -168,6 +236,8 @@ function draw(handTarget: Point | null) {
   ctx.fillText(open ? '出口' : '未开启', 0, 0)
   ctx.restore()
   for (const fish of game.fish) drawFish(fish)
+  if (game.level === 1) drawKelp()
+  if (game.level === 2) drawDarkness()
   if (handTarget && game.status === 'playing') {
     const x = Math.max(10, Math.min(width - 10, handTarget.x))
     const y = Math.max(10, Math.min(height - 10, handTarget.y))
@@ -180,16 +250,26 @@ function draw(handTarget: Point | null) {
 let previous = performance.now()
 function frame(now: number) {
   const before = game.player.r
+  const caught = game.glowCaught
   const handTarget = hand.sample(now)
+  if (hand.takePinch()) activateLight(game)
   const steeringByHand = hand.isTrackingMode() && pointer === null
   step(game, steeringByHand ? handTarget : target, Math.min((now - previous) / 1000, 0.05), steeringByHand)
   previous = now
-  if (before !== game.player.r) updateHud()
+  if (game.status === 'cleared') {
+    game = nextLevel(game)
+    if (pointer === null) target = null
+    updateHud()
+  } else if (before !== game.player.r || caught !== game.glowCaught) {
+    updateHud()
+  }
+  updateLight()
   draw(pointer === null ? handTarget : null)
   if (game.status !== 'playing' && result.hidden) {
     const won = game.status === 'won'
-    result.querySelector('h2')!.textContent = won ? '浅水礁区通关' : '被大鱼吃掉了'
-    result.querySelector('p')!.textContent = won ? '你已长到目标体型，并游出礁区。' : '留意带三角标记的捕食者。'
+    result.querySelector('h2')!.textContent = won ? '三关通关' : '被大鱼吃掉了'
+    result.querySelector('p')!.textContent = won ? '你找齐了发光猎物，游出了微光带。' : '留意带三角标记的捕食者。'
+    replay.textContent = won ? '再玩一次' : '重试本关'
     result.hidden = false
     replay.focus()
   }
