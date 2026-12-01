@@ -8,13 +8,14 @@ export function growthStage(size: number) {
   if (size < 52) return '中型鱼'
   return '大鱼'
 }
-export const width = 1000
+export const viewWidth = 1000
+export const width = 1500
 export const height = 640
-export const exit = { x: 938, y: 322, r: 47 }
+export const exit = { x: width - 62, y: 322, r: 47 }
 
 type Level = 0 | 1 | 2 | 3
 export const levelNames = ['浅水礁区', '海藻林', '微光带', '外海洋流'] as const
-export const oceanGate = { x: 938, y: 136, r: 47 }
+export const oceanGate = { x: width - 62, y: 136, r: 47 }
 export const currentBands = [
   { top: 101, bottom: 246, push: { x: 116, y: 32 } },
   { top: 267, bottom: 387, push: { x: 92, y: -24 } },
@@ -38,6 +39,8 @@ export type Fish = Point & { r: number; angle: number; color: string }
 type Behavior = 'patrol' | 'school' | 'hunter' | 'rare'
 type WildFish = Fish & {
   home: Point
+  laneX: number
+  cruisingSpeed: number
   phase: number
   range: number
   behavior: Behavior
@@ -56,7 +59,8 @@ export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 export function createGame(level: Level = 0, entrySize = initialSize) {
   const wild = (x: number, y: number, r: number, phase: number, range: number, color: string, behavior: Behavior = 'patrol'): WildFish =>
     ({
-      x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior,
+      x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior, laneX: x,
+      cruisingSpeed: (phase % 2 < 1 ? 1 : -1) * (34 + Math.random() * 26),
       offset: { x: 0, y: 0 }, rush: { x: 0, y: 0 }, windupUntil: 0, dashUntil: 0, retryAt: 0,
     })
   const reef = [
@@ -172,7 +176,15 @@ export function bodiesTouch(a: Fish, b: Fish) {
 
 function moveWild(fish: WildFish, game: Game, dt: number) {
   const time = game.elapsed * (fish.r > 40 ? 0.78 : 1.3) + fish.phase
-  const x = fish.home.x + Math.sin(time) * fish.range
+  if (!fish.rare) {
+    fish.laneX += fish.cruisingSpeed * dt
+    if (fish.laneX < -165 || fish.laneX > width + 165) {
+      fish.laneX = fish.cruisingSpeed > 0 ? -165 : width + 165
+      fish.home.y = 106 + Math.random() * (height - 212)
+      fish.offset = { x: 0, y: 0 }
+    }
+  }
+  const x = fish.rare ? fish.home.x + Math.sin(time) * fish.range : fish.laneX
   const y = fish.home.y + Math.cos(time) * (fish.behavior === 'school' ? 13 : 23)
   const dx = game.player.x - fish.x
   const dy = game.player.y - fish.y
@@ -207,7 +219,7 @@ function moveWild(fish: WildFish, game: Game, dt: number) {
   const oldX = fish.x
   const oldY = fish.y
   if (!windingUp) {
-    fish.x = clamp(x + fish.offset.x, fish.r, width - fish.r)
+    fish.x = x + fish.offset.x
     fish.y = clamp(y + fish.offset.y, fish.r, height - fish.r)
   }
   if (windingUp || dashing) {

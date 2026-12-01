@@ -1,7 +1,7 @@
 import './style.css'
 import { version } from '../package.json'
 import { createHandInput } from './hand-input'
-import { activateLight, biteDuration, createGame, currentBands, exitOpen, fishBodyDepth, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, routeGoal, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
+import { activateLight, biteDuration, createGame, currentBands, exitOpen, fishBodyDepth, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, routeGoal, sightRadius, step, viewWidth, width, wreckHull, type Fish, type Point } from './game'
 
 document.querySelector('#version')!.textContent = `v${version}`
 const canvas = document.querySelector('canvas')!
@@ -17,14 +17,15 @@ const hand = createHandInput(document.querySelector<HTMLButtonElement>('#hand-to
 let game = createGame()
 let target: Point | null = null
 let pointer: number | null = null
+let cameraX = 0
 let viewport = { x: 0, y: 0, scale: 1 }
 
 function resize() {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
   canvas.width = Math.round(canvas.clientWidth * ratio)
   canvas.height = Math.round(canvas.clientHeight * ratio)
-  const scale = Math.min(canvas.clientWidth / width, canvas.clientHeight / height)
-  viewport = { x: (canvas.clientWidth - width * scale) / 2, y: (canvas.clientHeight - height * scale) / 2, scale }
+  const scale = Math.min(canvas.clientWidth / viewWidth, canvas.clientHeight / height)
+  viewport = { x: (canvas.clientWidth - viewWidth * scale) / 2, y: (canvas.clientHeight - height * scale) / 2, scale }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.translate(viewport.x, viewport.y)
   ctx.scale(scale, scale)
@@ -35,7 +36,7 @@ resize()
 function aim(event: PointerEvent) {
   const bounds = canvas.getBoundingClientRect()
   target = {
-    x: Math.max(0, Math.min(width, (event.clientX - bounds.left - viewport.x) / viewport.scale)),
+    x: Math.max(0, Math.min(viewWidth, (event.clientX - bounds.left - viewport.x) / viewport.scale)),
     y: Math.max(0, Math.min(height, (event.clientY - bounds.top - viewport.y) / viewport.scale)),
   }
 }
@@ -97,6 +98,7 @@ light.addEventListener('click', () => activateLight(game))
 function restart(level = game.level, entrySize = game.entrySize) {
   const fromResult = !result.hidden
   game = createGame(level, entrySize)
+  cameraX = 0
   target = null
   pointer = null
   result.hidden = true
@@ -137,7 +139,7 @@ function reef() {
   const vertical = viewport.y / viewport.scale
   ctx.fillStyle = water
   ctx.fillRect(-horizontal - 1, -vertical - 1, width + horizontal * 2 + 2, height + vertical * 2 + 2)
-  for (let i = 0; game.level === 0 && i < 8; i++) {
+  for (let i = 0; game.level === 0 && i < 12; i++) {
     const x = i * 145 + 18 * Math.sin(time * .4 + i)
     shape([[x, 0], [x + 48, 0], [x + 264, 560], [x + 120, 560]], '#b5fff210')
   }
@@ -146,7 +148,7 @@ function reef() {
     const y = (height + (i * 71 - time * (8 + i % 5)) % height) % height
     ellipse(x + 9 * Math.sin(time + i), y, 1 + i % 3, 1 + i % 3, '#abefe761')
   }
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = i * 82 - 28
     const y = 621 - (i * 29) % 62
     ellipse(x, y + 38, 87, 58, i % 2 ? '#174755' : '#21515b')
@@ -288,6 +290,8 @@ function drawGate(gate: ReturnType<typeof levelGates>[number], open: boolean) {
 }
 
 function draw(handTarget: Point | null) {
+  ctx.save()
+  ctx.translate(-cameraX, 0)
   reef()
   if (game.level === 3) drawOcean()
   for (const gate of levelGates(game.level)) drawGate(gate, exitOpen(game))
@@ -305,6 +309,7 @@ function draw(handTarget: Point | null) {
     ellipse(x, y, 4, 4, '#d7fff3')
   }
   drawFish(game.player, true)
+  ctx.restore()
 }
 
 let previous = performance.now()
@@ -315,7 +320,9 @@ function frame(now: number) {
   const handTarget = hand.sample(now)
   if (hand.takePinch()) activateLight(game)
   const steeringByHand = hand.isTrackingMode() && pointer === null
-  step(game, steeringByHand ? handTarget : target, Math.min((now - previous) / 1000, 0.05), steeringByHand)
+  const localTarget = steeringByHand ? handTarget : target
+  const worldTarget = localTarget && { x: localTarget.x + cameraX, y: localTarget.y }
+  step(game, worldTarget, Math.min((now - previous) / 1000, 0.05), steeringByHand)
   previous = now
   if (game.status === 'cleared') {
     game = nextLevel(game)
@@ -325,7 +332,8 @@ function frame(now: number) {
     updateHud()
   }
   updateLight()
-  draw(pointer === null ? handTarget : null)
+  cameraX = Math.max(0, Math.min(width - viewWidth, game.player.x - viewWidth / 2))
+  draw(pointer === null && handTarget ? { x: handTarget.x + cameraX, y: handTarget.y } : null)
   if (game.status !== 'playing' && result.hidden) {
     const won = game.status === 'won'
     result.querySelector('h2')!.textContent = won ? '三关通关' : '被大鱼吃掉了'

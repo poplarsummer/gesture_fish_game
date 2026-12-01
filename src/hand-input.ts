@@ -1,6 +1,6 @@
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { createPinch } from './pinch'
-import { height, width, type Point } from './game'
+import { height, viewWidth, type Point } from './game'
 
 const assets = import.meta.env.BASE_URL
 const sampleInterval = 1000 / 30
@@ -111,10 +111,10 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
           pinch.sample(landmarks, aspect)
           const rawX = clamp(1 - tip.x)
           const rawY = clamp(tip.y)
-          const x = mapAxis(rawX, insetX) * width
+          const x = mapAxis(rawX, insetX) * viewWidth
           const y = mapAxis(rawY, insetY) * height
           if (target && now - lastSeen <= trackingTimeout) {
-            const distance = Math.hypot((x - target.x) / width, (y - target.y) / height)
+            const distance = Math.hypot((x - target.x) / viewWidth, (y - target.y) / height)
             const timeConstant = 58 - 43 * clamp(distance / 0.10)
             const blend = 1 - Math.exp(-(now - lastSeen) / timeConstant)
             target = { x: target.x + (x - target.x) * blend, y: target.y + (y - target.y) * blend }
