@@ -2,7 +2,7 @@ import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { height, width, type Point } from './game'
 
 const assets = import.meta.env.BASE_URL
-const sampleInterval = 1000 / 20
+const sampleInterval = 1000 / 30
 const trackingTimeout = 180
 const insetX = 0.13
 const insetY = 0.12
@@ -97,7 +97,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
 
   function sample(now: number) {
     if (!detector || !video) return null
-    if (video.readyState >= 2 && now - lastSample >= sampleInterval && video.currentTime !== lastVideoTime) {
+    if (video.readyState >= 2 && now - lastSample >= sampleInterval - 2 && video.currentTime !== lastVideoTime) {
       lastSample = now
       lastVideoTime = video.currentTime
       try {
@@ -109,7 +109,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
           const y = mapAxis(rawY, insetY) * height
           if (target && now - lastSeen <= trackingTimeout) {
             const distance = Math.hypot((x - target.x) / width, (y - target.y) / height)
-            const timeConstant = 95 - 72 * clamp(distance / 0.14)
+            const timeConstant = 58 - 43 * clamp(distance / 0.10)
             const blend = 1 - Math.exp(-(now - lastSeen) / timeConstant)
             target = { x: target.x + (x - target.x) * blend, y: target.y + (y - target.y) * blend }
           } else {

@@ -181,8 +181,8 @@ let previous = performance.now()
 function frame(now: number) {
   const before = game.player.r
   const handTarget = hand.sample(now)
-  const activeTarget = hand.isTrackingMode() && pointer === null ? handTarget : target
-  step(game, activeTarget, Math.min((now - previous) / 1000, 0.05))
+  const steeringByHand = hand.isTrackingMode() && pointer === null
+  step(game, steeringByHand ? handTarget : target, Math.min((now - previous) / 1000, 0.05), steeringByHand ? 12 : undefined)
   previous = now
   if (before !== game.player.r) updateHud()
   draw(pointer === null ? handTarget : null)

@@ -35,7 +35,7 @@ export function relation(player: Fish, fish: Fish) {
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-export function step(game: ReturnType<typeof createGame>, target: Point | null, dt: number) {
+export function step(game: ReturnType<typeof createGame>, target: Point | null, dt: number, turnRate = 9) {
   if (game.status !== 'playing') return
   game.elapsed += dt
   game.flash = Math.max(0, game.flash - dt)
@@ -47,7 +47,7 @@ export function step(game: ReturnType<typeof createGame>, target: Point | null, 
     if (distance > 3) {
       const desired = Math.atan2(dy, dx)
       const delta = Math.atan2(Math.sin(desired - player.angle), Math.cos(desired - player.angle))
-      player.angle += clamp(delta, -9 * dt, 9 * dt)
+      player.angle += clamp(delta, -turnRate * dt, turnRate * dt)
       const speed = Math.min(250, distance * 6) * Math.max(0, Math.cos(delta))
       player.x = clamp(player.x + Math.cos(player.angle) * speed * dt, player.r, width - player.r)
       player.y = clamp(player.y + Math.sin(player.angle) * speed * dt, player.r, height - player.r)
