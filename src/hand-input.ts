@@ -73,7 +73,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
       feed.srcObject = input
       video = feed
       preview.hidden = false
-      preview.open = true
+      preview.open = !window.matchMedia('(max-width: 560px)').matches
       await feed.play()
       if (current.signal.aborted) return
       failure = '手势模型加载失败，仍可用鼠标或触屏'

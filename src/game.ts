@@ -35,7 +35,8 @@ export const lightDuration = 3
 export const lightCooldown = 6
 
 export type Point = { x: number; y: number }
-export type Fish = Point & { r: number; angle: number; color: string }
+export type Species = 'silver' | 'reef' | 'ribbon' | 'torpedo' | 'lantern' | 'jewel'
+export type Fish = Point & { r: number; angle: number; color: string; species?: Species }
 type Behavior = 'patrol' | 'school' | 'hunter' | 'rare'
 type WildFish = Fish & {
   home: Point
@@ -53,19 +54,20 @@ type WildFish = Fish & {
   rare?: boolean
 }
 export const fishBodyDepth = 0.61
+export const speciesDepth: Record<Species, number> = { silver: .43, reef: .67, ribbon: .37, torpedo: .48, lantern: .56, jewel: .69 }
 export const biteDuration = 0.32
 export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 
 export function createGame(level: Level = 0, entrySize = initialSize) {
-  const wild = (x: number, y: number, r: number, phase: number, range: number, color: string, behavior: Behavior = 'patrol'): WildFish =>
+  const wild = (x: number, y: number, r: number, phase: number, range: number, color: string, behavior: Behavior = 'patrol', species: Species = 'reef'): WildFish =>
     ({
-      x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior, laneX: x,
+      x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior, species, laneX: x,
       cruisingSpeed: (phase % 2 < 1 ? 1 : -1) * (34 + Math.random() * 26),
       offset: { x: 0, y: 0 }, rush: { x: 0, y: 0 }, windupUntil: 0, dashUntil: 0, retryAt: 0,
     })
   const reef = [
     ...[[218, 299], [277, 368], [325, 282], [373, 358], [438, 287], [481, 367], [560, 303], [628, 381]]
-      .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed', i >= 3 ? 'school' : 'patrol')),
+      .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed', i >= 3 ? 'school' : 'patrol', 'silver')),
     wild(408, 184, 17, 1.5, 79, '#efa76b', 'hunter'),
     wild(554, 462, 19, 1.2, 53, '#c2a3ee'),
     wild(765, 227, 24, 3, 64, '#c2a3ee'),
@@ -73,18 +75,18 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     wild(790, 489, 49, 0.4, 126, '#ed8b73'),
   ]
   const forest = [
-    wild(238, 211, 15, 0, 34, '#bde59c'),
-    wild(270, 406, 18, 1, 28, '#95d7b6'),
-    wild(316, 161, 13, 2, 20, '#a4d497'),
-    wild(610, 411, 16, 2, 35, '#bde59c'),
+    wild(238, 211, 15, 0, 34, '#bde59c', 'school', 'silver'),
+    wild(270, 406, 18, 1, 28, '#95d7b6', 'patrol', 'ribbon'),
+    wild(316, 161, 13, 2, 20, '#a4d497', 'school', 'silver'),
+    wild(610, 411, 16, 2, 35, '#bde59c', 'patrol', 'ribbon'),
     wild(596, 319, 23, 1.2, 29, '#e7bf84'),
     wild(810, 132, 32, 0.8, 43, '#d39d68'),
-    wild(715, 227, 62, 2, 128, '#dc866c', 'hunter'),
+    wild(715, 227, 62, 2, 128, '#dc866c', 'hunter', 'ribbon'),
     wild(654, 450, 58, 4, 114, '#e0a277'),
   ]
   const trench = [
     ...[[285, 230], [498, 391], [755, 276]].map(([x, y], i) =>
-      ({ ...wild(x, y, 12, i * 2, 24, '#baf5ff'), glow: true })),
+      ({ ...wild(x, y, 12, i * 2, 24, '#baf5ff', 'patrol', 'lantern'), glow: true })),
     wild(373, 325, 26, 1.4, 32, '#7eadd3'),
     wild(686, 388, 33, 2.2, 25, '#8d97d9'),
     wild(438, 128, 63, 1, 100, '#9d68ab'),
@@ -92,15 +94,16 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
   ]
   const ocean = [
     ...[[250, 179], [329, 203], [392, 156], [542, 334], [613, 317], [690, 345]]
-      .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed', 'school')),
+      .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed', 'school', 'torpedo')),
     wild(588, 233, 23, 0, 33, '#e5aa75'),
     wild(824, 256, 30, 1.3, 38, '#d7bf93'),
-    wild(685, 169, 61, 1, 111, '#e29b71'),
-    wild(796, 406, 63, 4, 80, '#e6947c'),
-    { ...wild(499, 524, 16, 1, 22, '#ffd98b', 'rare'), rare: true },
+    wild(685, 169, 61, 1, 111, '#e29b71', 'patrol', 'torpedo'),
+    wild(796, 406, 63, 4, 80, '#e6947c', 'patrol', 'torpedo'),
+    { ...wild(499, 524, 16, 1, 22, '#ffd98b', 'rare', 'jewel'), rare: true },
   ]
   return {
     level,
+    completed: [] as Level[],
     destination: null as Level | null,
     rareCaught: false,
     entrySize,
@@ -137,7 +140,9 @@ export function levelGates(level: Level) {
 
 export function nextLevel(game: Game) {
   if (game.status !== 'cleared' || game.destination === null) return game
-  return createGame(game.destination, game.player.r)
+  const next = createGame(game.destination, game.player.r)
+  next.completed = [...game.completed, game.level]
+  return next
 }
 
 export function activateLight(game: Game) {
@@ -164,7 +169,7 @@ export function canSwim(game: Game, x: number, y: number) {
 
 function bodyReach(fish: Fish, direction: number) {
   const angle = direction - fish.angle
-  return fish.r / Math.hypot(Math.cos(angle), Math.sin(angle) / fishBodyDepth)
+  return fish.r / Math.hypot(Math.cos(angle), Math.sin(angle) / (fish.species ? speciesDepth[fish.species] : fishBodyDepth))
 }
 
 export function bodiesTouch(a: Fish, b: Fish) {

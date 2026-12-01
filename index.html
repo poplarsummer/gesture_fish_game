@@ -1,22 +1,46 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#082b3b"><title>浅水礁区 · 大鱼吃小鱼</title></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#082b3b"><title>手势大鱼吃小鱼</title></head>
 <body>
 <main>
   <canvas aria-label="游戏水域"></canvas>
-  <header>
-    <div><h1>浅水礁区</h1><p>移动鼠标或拖动手指来游动</p></div>
-    <section aria-label="成长进度"><strong id="size"></strong><progress max="28" value="10" aria-label="体型"></progress><p id="objective" role="status"></p></section>
+  <header class="hud">
+    <div class="hud-title"><h1>浅水礁区</h1><button id="map-open" type="button" aria-haspopup="dialog">地图</button></div>
+    <div class="hud-progress"><strong id="size"></strong><small id="deep-size" hidden></small><progress max="28" value="10" aria-label="关卡进度"></progress></div>
+    <p id="objective" role="status"></p>
   </header>
-  <details id="hand-preview" hidden>
-    <summary>手势预览</summary>
-    <div class="hand-feed">
-      <video muted playsinline aria-label="镜像摄像头画面"></video>
-      <span class="hand-bounds" aria-hidden="true"></span>
-      <span class="hand-tip" aria-hidden="true" hidden></span>
+  <footer>
+    <div class="camera-controls" aria-label="摄像头控制">
+      <details id="hand-preview" hidden>
+        <summary>手势预览</summary>
+        <div class="hand-feed">
+          <video muted playsinline aria-label="镜像摄像头画面"></video>
+          <span class="hand-bounds" aria-hidden="true"></span>
+          <span class="hand-tip" aria-hidden="true" hidden></span>
+        </div>
+      </details>
+      <button id="hand-toggle" type="button" aria-pressed="false">开启手势</button>
+      <p id="hand-status" role="status">鼠标或触屏</p>
     </div>
-  </details>
-  <footer><button id="hand-toggle" type="button" aria-pressed="false">开启手势</button><button id="light" type="button" hidden title="也可用拇指和食指捏合">探照</button><button id="restart" type="button">重开</button><small id="version" aria-label="游戏版本"></small><p id="hand-status" role="status"></p></footer>
+    <div class="game-actions">
+      <button id="light" type="button" hidden title="也可用拇指和食指捏合">探照</button>
+      <button id="restart" type="button">重开</button>
+      <small id="version" aria-label="游戏版本"></small>
+    </div>
+  </footer>
+  <dialog id="route-map" aria-labelledby="map-title">
+    <div class="map-heading"><h2 id="map-title">关卡路线</h2><form method="dialog"><button type="submit" autofocus>返回水域</button></form></div>
+    <div class="route-grid">
+      <span class="route-line route-line-left"></span><span class="route-line route-line-right"></span><span class="route-line route-line-end"></span><span class="route-line route-line-wreck"></span>
+      <div class="route-node reef-node" data-region="0">浅水礁区 <small></small></div>
+      <div class="route-node kelp-node" data-region="1">海藻林 <small></small></div>
+      <div class="route-node ocean-node" data-region="3">外海洋流 <small></small></div>
+      <div class="route-node wreck-node">沉船 <small>可选探索</small></div>
+      <div class="route-node deep-node" data-region="2">微光带 <small></small></div>
+      <div class="route-node end-node" data-region="end">终点 <small></small></div>
+    </div>
+    <p id="map-objective"></p>
+  </dialog>
   <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button></div></div>
 </main>
 <script type="module" src="/src/main.ts"></script>

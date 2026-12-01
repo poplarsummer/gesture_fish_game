@@ -1,15 +1,21 @@
 import './style.css'
 import { version } from '../package.json'
 import { createHandInput } from './hand-input'
-import { activateLight, biteDuration, createGame, currentBands, exitOpen, fishBodyDepth, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, routeGoal, sightRadius, step, viewWidth, width, wreckHull, type Fish, type Point } from './game'
+import { activateLight, biteDuration, createGame, currentBands, exitOpen, fishBodyDepth, glowGoal, goal, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, routeGoal, sightRadius, speciesDepth, step, viewWidth, width, wreckHull, type Fish, type Point, type Species } from './game'
 
 document.querySelector('#version')!.textContent = `v${version}`
 const canvas = document.querySelector('canvas')!
 const ctx = canvas.getContext('2d')!
 const size = document.querySelector('#size')!
+const deepSize = document.querySelector<HTMLElement>('#deep-size')!
 const progress = document.querySelector('progress')!
 const objective = document.querySelector('#objective')!
 const result = document.querySelector<HTMLDivElement>('#result')!
+const map = document.querySelector<HTMLDialogElement>('#route-map')!
+const mapObjective = document.querySelector('#map-objective')!
+const nodes = [...map.querySelectorAll<HTMLElement>('[data-region]')]
+document.querySelector('#map-open')!.addEventListener('click', () => map.showModal())
+map.addEventListener('close', () => { target = null })
 const heading = document.querySelector('h1')!
 const light = document.querySelector<HTMLButtonElement>('#light')!
 const replay = result.querySelector('button')!
@@ -65,22 +71,32 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as cons
 
 function updateHud() {
   heading.textContent = levelNames[game.level]
-  document.querySelector('header p')!.textContent = game.level === 2
-    ? '捏合食指与拇指，或点击探照'
-    : game.level === 0 ? '看鱼身大小，吃小鱼、躲大鱼' : '移动鼠标、拖动手指或用食指指向目标'
-  size.textContent = `${growthStage(game.player.r)} · 体型 ${game.player.r}`
+  const isDeep = game.level === 2
   const targetSize = game.level === 0 ? goal : routeGoal
-  progress.hidden = game.level === 2 || exitOpen(game)
-  progress.max = targetSize
-  progress.value = game.player.r
-  const growToExit = `成长到 ${targetSize} 后开启出口`
-  objective.textContent = [
-    exitOpen(game) ? '选择海藻林或外海洋流' : growToExit,
-    exitOpen(game) ? '游向微光带 · 长大后绕过窄道' : growToExit,
-    exitOpen(game) ? '出口已开启 · 游向光环' : `发光猎物 ${game.glowCaught} / ${glowGoal}`,
-    game.rareCaught ? (exitOpen(game) ? '已捕获稀有鱼 · 前往微光带' : `已捕获稀有鱼 · ${growToExit}`)
-      : exitOpen(game) ? '前往微光带 · 下方沉船可探索' : growToExit,
-  ][game.level]
+  const open = exitOpen(game)
+  size.textContent = isDeep ? `发光猎物 ${game.glowCaught} / ${glowGoal}` : `体型 ${game.player.r} / ${targetSize}`
+  deepSize.hidden = !isDeep
+  deepSize.textContent = `体型 ${game.player.r}`
+  progress.max = isDeep ? glowGoal : targetSize
+  progress.value = isDeep ? game.glowCaught : game.player.r
+  const locked = isDeep ? '寻找 3 条发光猎物，可捏合或点击探照'
+    : game.level === 0 ? '体型达到 28 后，可前往海藻林或外海洋流'
+    : '体型达到 40 后，可前往微光带'
+  const direction = game.level === 0 ? '向右游 · 右上外海洋流，右侧中部海藻林'
+    : isDeep ? '向右游 · 前往最终出口' : '向右游 · 前往微光带'
+  objective.textContent = open ? direction : locked
+  mapObjective.textContent = objective.textContent
+  const available = open ? levelGates(game.level).map(gate => String(gate.destination)) : []
+  for (const node of nodes) {
+    const region = node.dataset.region!
+    const visited = game.completed.some(level => String(level) === region)
+    const current = region === String(game.level)
+    const unlocked = region === 'end' ? isDeep && open : !isDeep && available.includes(region)
+    node.dataset.state = current ? 'current' : visited ? 'visited' : unlocked ? 'available' : 'locked'
+    if (current) node.setAttribute('aria-current', 'step')
+    else node.removeAttribute('aria-current')
+    node.querySelector('small')!.textContent = current ? '当前位置' : visited ? '已走过' : unlocked ? '可前往' : ''
+  }
   light.hidden = game.level !== 2
 }
 
@@ -97,7 +113,9 @@ light.addEventListener('click', () => activateLight(game))
 
 function restart(level = game.level, entrySize = game.entrySize) {
   const fromResult = !result.hidden
+  const completed = level === 0 ? [] : game.completed
   game = createGame(level, entrySize)
+  game.completed = completed
   cameraX = 0
   target = null
   pointer = null
@@ -127,8 +145,8 @@ function reef() {
   const time = game.elapsed
   const water = ctx.createLinearGradient(0, 0, 0, height)
   const colors = [
-    ['#238eaa', '#12627c', '#082b3b'],
-    ['#387b64', '#164e48', '#092f37'],
+    ['#55bbd0', '#207892', '#15596a'],
+    ['#477b64', '#1c5e52', '#0c3942'],
     ['#163753', '#10223e', '#080e23'],
     ['#327ba4', '#16577a', '#10314c'],
   ][game.level]
@@ -139,44 +157,90 @@ function reef() {
   const vertical = viewport.y / viewport.scale
   ctx.fillStyle = water
   ctx.fillRect(-horizontal - 1, -vertical - 1, width + horizontal * 2 + 2, height + vertical * 2 + 2)
-  for (let i = 0; game.level === 0 && i < 12; i++) {
+  ctx.save()
+  ctx.translate(cameraX * .32, 0)
+  for (let i = 0; i < 9; i++) {
+    const x = i * 213 - 120
+    ellipse(x, 620 - (i * 17) % 65, 166, 92, ['#17667a57', '#43867042', '#365c8b38', '#68a6bd32'][game.level])
+  }
+  for (let i = 0; game.level < 2 && i < 12; i++) {
     const x = i * 145 + 18 * Math.sin(time * .4 + i)
-    shape([[x, 0], [x + 48, 0], [x + 264, 560], [x + 120, 560]], '#b5fff210')
+    shape([[x, 0], [x + 48, 0], [x + 264, 560], [x + 120, 560]], game.level === 1 ? '#d5ffb811' : '#d5ffff23')
   }
   for (let i = 0; i < 44; i++) {
     const x = (i * 137) % width
     const y = (height + (i * 71 - time * (8 + i % 5)) % height) % height
     ellipse(x + 9 * Math.sin(time + i), y, 1 + i % 3, 1 + i % 3, '#abefe761')
   }
+  ctx.restore()
+  if (game.level === 0) {
+    ellipse(width / 2, 655, width * .65, 94, '#c8b88787')
+    for (let i = 0; i < 33; i++) {
+      const x = i * 49
+      ellipse(x, 589 + (i * 31) % 52, 19 + i % 11, 1.4, '#f5e7b14e')
+    }
+  }
   for (let i = 0; i < 20; i++) {
     const x = i * 82 - 28
     const y = 621 - (i * 29) % 62
-    ellipse(x, y + 38, 87, 58, i % 2 ? '#174755' : '#21515b')
+    ellipse(x, y + 38, 87, 58, game.level === 0 ? '#b7a9846b' : i % 2 ? '#174755' : '#21515b')
     ctx.lineCap = 'round'
     for (let j = -1; j <= 1; j++) {
       ctx.beginPath()
       ctx.moveTo(x, y + 19)
       ctx.quadraticCurveTo(x + j * 21, y - 12, x + j * 30 + 6 * Math.sin(time + i), y - 35 - (i * 13 + j * 7) % 33)
       ctx.lineWidth = 5 + i % 4
-      ctx.strokeStyle = ['#a76172', '#3d927d', '#b58165'][i % 3]
+      ctx.strokeStyle = (game.level === 0 ? ['#e298947d', '#86b69b7d', '#e4b27e7d'] : ['#5678765f', '#54876b5f', '#64889353'])[i % 3]
       ctx.stroke()
     }
   }
 }
 
-function drawFish(fish: Fish, player = false, windingUp = false) {
+const silhouettes = {
+  silver: { tail: .55, rate: 21, ink: '#e8ffff', pattern: 'stripe' },
+  reef: { tail: .53, rate: 11, ink: '#784f8e', pattern: 'bars' },
+  ribbon: { tail: .42, rate: 8, ink: '#d3ffd0', pattern: 'stripe' },
+  torpedo: { tail: .76, rate: 15, ink: '#d2f4ff', pattern: 'stripe' },
+  lantern: { tail: .36, rate: 10, ink: '#c7ffef', pattern: 'spots' },
+  jewel: { tail: .66, rate: 13, ink: '#9f5944', pattern: 'spots' },
+} satisfies Record<Species, { tail: number; rate: number; ink: string; pattern: string }>
+
+function drawFish(fish: Fish, player = false, windingUp = false, tailOnly = false) {
   const r = fish.r
+  const style = silhouettes[fish.species ?? 'reef']
+  const depth = fish.species ? speciesDepth[fish.species] : fishBodyDepth
   ctx.save()
   ctx.translate(fish.x, fish.y)
   ctx.rotate(fish.angle)
-  if (player) ellipse(0, 0, r + 2, r * fishBodyDepth + 2, '#fff2ae')
-  const wag = Math.sin(game.elapsed * (windingUp ? 37 : 12) + fish.r) * r * (windingUp ? .38 : .16)
-  shape([[-r * .66, 0], [-r * 1.52 + wag, -r * .56], [-r * 1.52 + wag, r * .56]], fish.color)
-  shape([[-r * .49, -r * .45], [-r * .17, -r * .91], [r * .35, -r * .48]], fish.color)
-  ellipse(0, 0, r, r * fishBodyDepth, fish.color)
-  ellipse(-r * .08, r * .23, r * .59, r * .19, '#ffffff36')
-  ellipse(r * .54, -r * .16, r * .16, r * .16, '#fff9e2')
-  ellipse(r * .59, -r * .16, r * .09, r * .09, '#092b39')
+  if (player) ellipse(0, 0, r + 2, r * depth + 2, '#fff2ae')
+  const wag = Math.sin(game.elapsed * (windingUp ? 42 : style.rate) + fish.r) * r * (windingUp ? .48 : .14)
+  const tailX = -r * (fish.species === 'ribbon' ? 1.78 : 1.53)
+  const tail = [[-r * .64, 0], [tailX + wag, -r * style.tail], [tailX + r * .29 + wag, 0], [tailX + wag, r * style.tail]]
+  if (windingUp) {
+    ctx.shadowColor = '#ffdc91'
+    ctx.shadowBlur = 12
+  }
+  shape(tail, windingUp ? '#fff0b3' : fish.color)
+  ctx.shadowBlur = 0
+  if (tailOnly) {
+    ctx.restore()
+    return
+  }
+  if (fish.species !== 'silver') {
+    shape([[-r * .57, -r * depth * .6], [-r * .22, -r * (depth + .28)], [r * .33, -r * depth * .8]], fish.color)
+  }
+  ellipse(0, 0, r, r * depth, fish.color)
+  if (!player) {
+    if (style.pattern === 'stripe') {
+      ellipse(-r * .11, r * .07, r * .71, r * .075, style.ink)
+    } else if (style.pattern === 'bars') {
+      for (const x of [-.51, -.19, .13]) ellipse(x * r, 0, r * .068, r * depth * .73, style.ink + '82')
+    } else {
+      for (const x of [-.49, -.17, .15]) ellipse(x * r, r * .16, r * .10, r * .09, style.ink)
+    }
+  }
+  ellipse(r * .54, -r * .14, r * .16, r * .16, '#fff9e2')
+  ellipse(r * .59, -r * .14, r * .09, r * .09, '#092b39')
   ctx.restore()
 }
 
@@ -203,6 +267,9 @@ function drawKelp() {
   for (const root of kelpRoots) {
     ctx.fillStyle = '#214f3f'
     ctx.fillRect(root.x, root.y, root.w, root.h)
+    ctx.strokeStyle = '#98cb8f'
+    ctx.lineWidth = 2
+    ctx.strokeRect(root.x, root.y, root.w, root.h)
     for (let i = 0; i < 6; i++) {
       const x = root.x + i * 13
       const y = root.y + root.h
@@ -233,10 +300,19 @@ function drawDarkness() {
   const vertical = viewport.y / viewport.scale
   ctx.fillStyle = lightFalloff
   ctx.fillRect(-horizontal, -vertical, width + horizontal * 2, height + vertical * 2)
+  for (let i = 0; i < 11; i++) {
+    const x = (i * 191 + 73 * Math.sin(game.elapsed * .13 + i)) % width
+    const y = (i * 117 + 55) % height
+    ellipse(x, y, 1.5, 1.3, '#c7a4fa54')
+  }
   for (const fish of game.fish) {
     if (fish.glow) {
-      ellipse(fish.x, fish.y, 18, 18, '#98e5ff29')
-      ellipse(fish.x, fish.y, 5, 5, '#baf5ff')
+      ellipse(fish.x, fish.y, 20, 18, '#98e5ff29')
+      ctx.save()
+      ctx.globalAlpha = .86
+      drawFish(fish)
+      ctx.restore()
+      ellipse(fish.x + Math.cos(fish.angle) * 7, fish.y + Math.sin(fish.angle) * 7, 3, 3, '#e3fff9')
     }
   }
 }
@@ -248,12 +324,18 @@ function drawOcean() {
     for (let i = 0; i < 17; i++) {
       const x = (i * 149 + game.elapsed * band.push.x) % (width + 70) - 55
       const y = band.top + 20 + (i * 37) % (band.bottom - band.top - 40)
+      ellipse(x + 12, y - 13, 2 + i % 2, 2, '#d2f7ff77')
       const slope = band.push.y / band.push.x * 35
       shape([[x, y], [x + 31, y + slope - 2], [x + 43, y + slope], [x + 31, y + slope + 3]], '#b7f5ff71')
     }
   }
   ctx.fillStyle = '#433c355c'
   ctx.fillRect(365, 426, 292, height - 426)
+  ctx.strokeStyle = '#b18b76a6'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.ellipse(499, 442, 42, 16, 0, Math.PI, Math.PI * 2)
+  ctx.stroke()
   for (const wall of wreckHull) {
     ctx.fillStyle = '#533e37'
     ctx.fillRect(wall.x, wall.y, wall.w, wall.h)
@@ -300,7 +382,12 @@ function draw(handTarget: Point | null) {
     drawFish(fish, false, game.elapsed < fish.windupUntil)
   }
   drawBites()
-  if (game.level === 1) drawKelp()
+  if (game.level === 1) {
+    drawKelp()
+    for (const fish of game.fish) {
+      if (game.elapsed < fish.windupUntil) drawFish(fish, false, true, true)
+    }
+  }
   if (game.level === 2) drawDarkness()
   if (handTarget && game.status === 'playing') {
     const x = Math.max(10, Math.min(width - 10, handTarget.x))
@@ -314,6 +401,11 @@ function draw(handTarget: Point | null) {
 
 let previous = performance.now()
 function frame(now: number) {
+  if (map.open) {
+    previous = now
+    requestAnimationFrame(frame)
+    return
+  }
   const before = game.player.r
   const caught = game.glowCaught
   const rare = game.rareCaught
