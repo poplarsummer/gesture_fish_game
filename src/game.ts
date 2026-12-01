@@ -62,7 +62,7 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
   const wild = (x: number, y: number, r: number, phase: number, range: number, color: string, behavior: Behavior = 'patrol', species: Species = 'reef'): WildFish =>
     ({
       x, y, home: { x, y }, r, phase, range, color, angle: 0, behavior, species, laneX: x,
-      cruisingSpeed: (phase % 2 < 1 ? 1 : -1) * 1.5 * (34 + Math.random() * 26),
+      cruisingSpeed: (phase % 2 < 1 ? 1 : -1) * 1.8 * (34 + Math.random() * 26),
       offset: { x: 0, y: 0 }, rush: { x: 0, y: 0 }, windupUntil: 0, dashUntil: 0, retryAt: 0,
     })
   const reef = [
