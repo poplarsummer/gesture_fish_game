@@ -1,7 +1,9 @@
 import './style.css'
+import { version } from '../package.json'
 import { createHandInput } from './hand-input'
-import { activateLight, createGame, currentBands, exitOpen, glowGoal, goal, height, kelpRoots, levelGates, levelNames, nextLevel, relation, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
+import { activateLight, createGame, currentBands, exitOpen, glowGoal, goal, growthStage, height, initialSize, kelpRoots, levelGates, levelNames, nextLevel, relation, routeGoal, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
 
+document.querySelector('#version')!.textContent = `v${version}`
 const canvas = document.querySelector('canvas')!
 const ctx = canvas.getContext('2d')!
 const size = document.querySelector('#size')!
@@ -65,14 +67,18 @@ function updateHud() {
   document.querySelector('header p')!.textContent = game.level === 2
     ? '捏合食指与拇指，或点击探照'
     : '移动鼠标、拖动手指或用食指指向目标'
-  size.textContent = game.level === 0 ? `体型 ${game.player.r} / ${goal}` : `体型 ${game.player.r}`
-  progress.hidden = game.level !== 0
+  size.textContent = `${growthStage(game.player.r)} · 体型 ${game.player.r}`
+  const targetSize = game.level === 0 ? goal : routeGoal
+  progress.hidden = game.level === 2 || exitOpen(game)
+  progress.max = targetSize
   progress.value = game.player.r
+  const growToExit = `成长到 ${targetSize} 后开启出口`
   objective.textContent = [
-    exitOpen(game) ? '选择海藻林或外海洋流' : '吞食小鱼，开启两条路线',
-    '穿过海藻林 · 长大后绕过窄道',
+    exitOpen(game) ? '选择海藻林或外海洋流' : growToExit,
+    exitOpen(game) ? '游向微光带 · 长大后绕过窄道' : growToExit,
     exitOpen(game) ? '出口已开启 · 游向光环' : `发光猎物 ${game.glowCaught} / ${glowGoal}`,
-    game.rareCaught ? '已捕获稀有鱼 · 前往微光带' : '顺流追鱼 · 下方沉船可探索',
+    game.rareCaught ? (exitOpen(game) ? '已捕获稀有鱼 · 前往微光带' : `已捕获稀有鱼 · ${growToExit}`)
+      : exitOpen(game) ? '前往微光带 · 下方沉船可探索' : growToExit,
   ][game.level]
   light.hidden = game.level !== 2
 }
@@ -97,8 +103,8 @@ function restart(level = game.level, entrySize = game.entrySize) {
   updateHud()
   if (fromResult) document.querySelector<HTMLButtonElement>('#restart')!.focus()
 }
-document.querySelector('#restart')!.addEventListener('click', () => restart(0, 18))
-replay.addEventListener('click', () => game.status === 'lost' ? restart() : restart(0, 18))
+document.querySelector('#restart')!.addEventListener('click', () => restart(0, initialSize))
+replay.addEventListener('click', () => game.status === 'lost' ? restart() : restart(0, initialSize))
 updateHud()
 
 function ellipse(x: number, y: number, rx: number, ry: number, color: string) {
@@ -168,6 +174,7 @@ function drawFish(fish: Fish, player = false) {
       [[0, y - 6], [-6, y], [0, y + 6], [6, y]], color)
   }
   ctx.rotate(fish.angle)
+  if (player) ellipse(0, 0, r + 2, r * .61 + 2, '#fff2ae')
   if (player && game.flash > 0) ellipse(0, 0, r + 12, r + 12, '#bbffe94d')
   const wag = Math.sin(game.elapsed * 12 + fish.r) * r * 0.16
   shape([[-r * .66, 0], [-r * 1.52 + wag, -r * .56], [-r * 1.52 + wag, r * .56]], fish.color)

@@ -42,3 +42,4 @@ progress[hidden] { display: none }
   #hand-preview { bottom: 104px }
 }
 .hand-tip.pinched { background: #ffd476; outline: 2px solid #ffd47699 }
+#version { color: #c0e5e2; font-size: .75rem; white-space: nowrap }

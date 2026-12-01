@@ -6,7 +6,7 @@
   <canvas aria-label="游戏水域"></canvas>
   <header>
     <div><h1>浅水礁区</h1><p>移动鼠标或拖动手指来游动</p></div>
-    <section aria-label="成长进度"><strong id="size"></strong><progress max="36" value="18" aria-label="体型"></progress><p id="objective" role="status"></p></section>
+    <section aria-label="成长进度"><strong id="size"></strong><progress max="28" value="10" aria-label="体型"></progress><p id="objective" role="status"></p></section>
   </header>
   <details id="hand-preview" hidden>
     <summary>手势预览</summary>
@@ -16,7 +16,7 @@
       <span class="hand-tip" aria-hidden="true" hidden></span>
     </div>
   </details>
-  <footer><span class="safe">◆ 可吞食</span><span class="danger">▲ 捕食者</span><button id="hand-toggle" type="button" aria-pressed="false">开启手势</button><button id="light" type="button" hidden title="也可用拇指和食指捏合">探照</button><button id="restart" type="button">重开</button><p id="hand-status" role="status"></p></footer>
+  <footer><span class="safe">◆ 可吞食</span><span class="danger">▲ 捕食者</span><button id="hand-toggle" type="button" aria-pressed="false">开启手势</button><button id="light" type="button" hidden title="也可用拇指和食指捏合">探照</button><button id="restart" type="button">重开</button><small id="version" aria-label="游戏版本"></small><p id="hand-status" role="status"></p></footer>
   <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button></div></div>
 </main>
 <script type="module" src="/src/main.ts"></script>

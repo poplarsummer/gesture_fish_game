@@ -1,4 +1,13 @@
-export const goal = 36
+export const initialSize = 10
+export const goal = 28
+export const routeGoal = 40
+
+export function growthStage(size: number) {
+  if (size < 22) return '幼鱼'
+  if (size < 38) return '小鱼'
+  if (size < 52) return '中型鱼'
+  return '大鱼'
+}
 export const width = 1000
 export const height = 640
 export const exit = { x: 938, y: 322, r: 47 }
@@ -29,15 +38,16 @@ export type Fish = Point & { r: number; angle: number; color: string }
 type WildFish = Fish & { home: Point; phase: number; range: number; glow?: boolean; rare?: boolean }
 export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 
-export function createGame(level: Level = 0, entrySize = 18) {
+export function createGame(level: Level = 0, entrySize = initialSize) {
   const wild = (x: number, y: number, r: number, phase: number, range: number, color: string): WildFish =>
     ({ x, y, home: { x, y }, r, phase, range, color, angle: 0 })
   const reef = [
-    ...[[250, 253], [321, 380], [435, 252], [495, 353], [603, 280], [677, 396], [790, 339], [418, 454], [284, 472]]
-        .map(([x, y], i) => wild(x, y, 10 + i % 3, i * 1.7, 35, i % 2 ? '#86edef' : '#ed9aab')),
-    wild(570, 463, 22, 1.2, 57, '#c2a3ee'),
-    wild(765, 227, 25, 3, 64, '#c2a3ee'),
-    wild(595, 161, 46, 2, 195, '#e58055'),
+    ...[[218, 299], [277, 368], [325, 282], [373, 358], [438, 287], [481, 367], [560, 303], [628, 381]]
+      .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed')),
+    wild(408, 184, 17, 1.5, 79, '#efa76b'),
+    wild(554, 462, 19, 1.2, 53, '#c2a3ee'),
+    wild(765, 227, 24, 3, 64, '#c2a3ee'),
+    wild(595, 116, 41, 2, 140, '#e58055'),
     wild(790, 489, 49, 0.4, 126, '#ed8b73'),
   ]
   const forest = [
@@ -45,18 +55,24 @@ export function createGame(level: Level = 0, entrySize = 18) {
     wild(270, 406, 18, 1, 28, '#95d7b6'),
     wild(316, 161, 13, 2, 20, '#a4d497'),
     wild(610, 411, 16, 2, 35, '#bde59c'),
+    wild(596, 319, 23, 1.2, 29, '#e7bf84'),
+    wild(810, 132, 32, 0.8, 43, '#d39d68'),
     wild(715, 227, 62, 2, 128, '#dc866c'),
     wild(654, 450, 58, 4, 114, '#e0a277'),
   ]
   const trench = [
     ...[[285, 230], [498, 391], [755, 276]].map(([x, y], i) =>
       ({ ...wild(x, y, 12, i * 2, 24, '#baf5ff'), glow: true })),
+    wild(373, 325, 26, 1.4, 32, '#7eadd3'),
+    wild(686, 388, 33, 2.2, 25, '#8d97d9'),
     wild(438, 128, 63, 1, 100, '#9d68ab'),
     wild(760, 502, 67, 2, 103, '#a36896'),
   ]
   const ocean = [
     ...[[250, 179], [329, 203], [392, 156], [542, 334], [613, 317], [690, 345]]
       .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed')),
+    wild(588, 233, 23, 0, 33, '#e5aa75'),
+    wild(824, 256, 30, 1.3, 38, '#d7bf93'),
     wild(685, 169, 61, 1, 111, '#e29b71'),
     wild(796, 406, 63, 4, 80, '#e6947c'),
     { ...wild(499, 524, 16, 1, 22, '#ffd98b'), rare: true },
@@ -87,7 +103,8 @@ type Game = ReturnType<typeof createGame>
 
 export function exitOpen(game: Game) {
   if (game.level === 0) return game.player.r >= goal
-  return game.level !== 2 || game.glowCaught >= glowGoal
+  if (game.level === 2) return game.glowCaught >= glowGoal
+  return game.player.r >= routeGoal
 }
 
 export function levelGates(level: Level) {
@@ -169,7 +186,9 @@ export function step(game: Game, target: Point | null, dt: number, steeringByHan
     game.fish = game.fish.filter(fish => !eaten.includes(fish))
     game.glowCaught += eaten.filter(fish => fish.glow).length
     if (eaten.some(fish => fish.rare)) game.rareCaught = true
-    player.r = Math.min(game.level === 0 ? goal : 48, player.r + eaten.length * 3)
+    const sizeLimit = [33, 51, 60, 51][game.level]
+    const growth = eaten.reduce((total, fish) => total + (fish.rare ? 5 : clamp(Math.round(fish.r / 4), 2, 7)), 0)
+    player.r = Math.min(sizeLimit, player.r + growth)
     game.flash = 0.36
   }
   if (exitOpen(game)) {
