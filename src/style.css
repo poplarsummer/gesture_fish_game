@@ -41,3 +41,4 @@ progress[hidden] { display: none }
 @media (max-width: 460px) {
   #hand-preview { bottom: 104px }
 }
+.hand-tip.pinched { background: #ffd476; outline: 2px solid #ffd47699 }

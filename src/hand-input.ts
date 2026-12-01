@@ -132,6 +132,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
     }
     const tracked = now - lastSeen <= trackingTimeout
     marker.hidden = !tracked
+    marker.classList.toggle('pinched', tracked && pinch.isClosed())
     report(tracked ? '正在追踪食指' : '将一只手放进摄像头画面')
     return tracked ? target : null
   }

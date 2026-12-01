@@ -78,10 +78,12 @@ function updateHud() {
 
 function updateLight() {
   if (light.hidden) return
-  const remaining = Math.ceil(game.lightReadyAt - game.elapsed)
-  const label = game.elapsed < game.lightUntil ? '探照开启' : remaining > 0 ? `冷却 ${remaining} 秒` : '探照'
+  const activeSeconds = Math.ceil(game.lightUntil - game.elapsed)
+  const cooldownSeconds = Math.ceil(game.lightReadyAt - game.elapsed)
+  const label = activeSeconds > 0 ? `探照 ${activeSeconds} 秒`
+    : cooldownSeconds > 0 ? `冷却 ${cooldownSeconds} 秒` : '探照'
   if (light.textContent !== label) light.textContent = label
-  light.disabled = remaining > 0
+  light.disabled = cooldownSeconds > 0
 }
 light.addEventListener('click', () => activateLight(game))
 
