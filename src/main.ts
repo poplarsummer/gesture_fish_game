@@ -72,18 +72,19 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as cons
 function updateHud() {
   heading.textContent = levelNames[game.level]
   const isDeep = game.level === 2
+  const isWreck = game.level === 4
   const targetSize = game.level === 0 ? goal : routeGoal
   const open = exitOpen(game)
-  size.textContent = isDeep ? `发光猎物 ${game.glowCaught} / ${glowGoal}` : `体型 ${game.player.r} / ${targetSize}`
-  deepSize.hidden = !isDeep
+  size.textContent = isDeep ? `发光猎物 ${game.glowCaught} / ${glowGoal}` : isWreck ? `稀有鱼 ${Number(game.rareCaught)} / 1` : `体型 ${game.player.r} / ${targetSize}`
+  deepSize.hidden = !isDeep && !isWreck
   deepSize.textContent = `体型 ${game.player.r}`
-  progress.max = isDeep ? glowGoal : targetSize
-  progress.value = isDeep ? game.glowCaught : game.player.r
+  progress.max = isDeep ? glowGoal : isWreck ? 1 : targetSize
+  progress.value = isDeep ? game.glowCaught : isWreck ? Number(game.rareCaught) : game.player.r
   const locked = isDeep ? '寻找 3 条发光猎物，可捏合或点击探照'
     : game.level === 0 ? '体型达到 28 后，可前往海藻林或外海洋流'
-    : '体型达到 40 后，可前往微光带'
+    : isWreck ? '捕获船舱里的稀有鱼后开启出口' : game.level === 3 ? '体型达到 40 后可下潜 · 接触下方船体进入沉船' : '体型达到 40 后，可前往微光带'
   const direction = game.level === 0 ? '向右游 · 右上外海洋流，右侧中部海藻林'
-    : isDeep ? '向右游 · 前往最终出口' : '向右游 · 前往微光带'
+    : isDeep ? '向右游 · 前往最终出口' : game.level === 3 ? '向右下潜，或接触下方船体进入沉船' : '向右游 · 前往微光带'
   objective.textContent = open ? direction : locked
   mapObjective.textContent = objective.textContent
   const available = open ? levelGates(game.level).map(gate => String(gate.destination)) : []
@@ -91,7 +92,7 @@ function updateHud() {
     const region = node.dataset.region!
     const visited = game.completed.some(level => String(level) === region)
     const current = region === String(game.level)
-    const unlocked = region === 'end' ? isDeep && open : !isDeep && available.includes(region)
+    const unlocked = region === 'end' ? isDeep && open : (game.level === 3 && region === '4') || (!isDeep && available.includes(region))
     node.dataset.state = current ? 'current' : visited ? 'visited' : unlocked ? 'available' : 'locked'
     if (current) node.setAttribute('aria-current', 'step')
     else node.removeAttribute('aria-current')
@@ -149,6 +150,7 @@ function reef() {
     ['#477b64', '#1c5e52', '#0c3942'],
     ['#163753', '#10223e', '#080e23'],
     ['#327ba4', '#16577a', '#10314c'],
+    ['#285365', '#1c3d4d', '#172633'],
   ][game.level]
   water.addColorStop(0, colors[0])
   water.addColorStop(0.45, colors[1])
@@ -161,7 +163,7 @@ function reef() {
   ctx.translate(cameraX * .32, 0)
   for (let i = 0; i < 9; i++) {
     const x = i * 213 - 120
-    ellipse(x, 620 - (i * 17) % 65, 166, 92, ['#17667a57', '#43867042', '#365c8b38', '#68a6bd32'][game.level])
+    ellipse(x, 620 - (i * 17) % 65, 166, 92, ['#17667a57', '#43867042', '#365c8b38', '#68a6bd32', '#b08a7230'][game.level])
   }
   for (let i = 0; game.level < 2 && i < 12; i++) {
     const x = i * 145 + 18 * Math.sin(time * .4 + i)
@@ -329,6 +331,9 @@ function drawOcean() {
       shape([[x, y], [x + 31, y + slope - 2], [x + 43, y + slope], [x + 31, y + slope + 3]], '#b7f5ff71')
     }
   }
+}
+
+function drawWreck() {
   ctx.fillStyle = '#433c355c'
   ctx.fillRect(365, 426, 292, height - 426)
   ctx.strokeStyle = '#b18b76a6'
@@ -346,7 +351,7 @@ function drawOcean() {
   ctx.fillStyle = '#ffe0a7'
   ctx.font = 'bold 16px system-ui'
   ctx.textAlign = 'center'
-  ctx.fillText('沉船舷窗', 499, 411)
+  ctx.fillText(game.level === 3 ? '接触船体 · 进入沉船' : '船舱舷窗', 499, 411)
 }
 
 function drawGate(gate: ReturnType<typeof levelGates>[number], open: boolean) {
@@ -376,6 +381,7 @@ function draw(handTarget: Point | null) {
   ctx.translate(-cameraX, 0)
   reef()
   if (game.level === 3) drawOcean()
+  if (game.level === 3 || game.level === 4) drawWreck()
   for (const gate of levelGates(game.level)) drawGate(gate, exitOpen(game))
   for (const fish of game.fish) {
     if (fish.rare) ellipse(fish.x, fish.y, fish.r + 9, fish.r + 9, '#ffd98b48')
