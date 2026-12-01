@@ -1,6 +1,6 @@
 import './style.css'
 import { createHandInput } from './hand-input'
-import { activateLight, createGame, exit, exitOpen, glowGoal, goal, height, kelpRoots, levelNames, nextLevel, relation, sightRadius, step, width, type Fish, type Point } from './game'
+import { activateLight, createGame, currentBands, exitOpen, glowGoal, goal, height, kelpRoots, levelGates, levelNames, nextLevel, relation, sightRadius, step, width, wreckHull, type Fish, type Point } from './game'
 
 const canvas = document.querySelector('canvas')!
 const ctx = canvas.getContext('2d')!
@@ -69,9 +69,10 @@ function updateHud() {
   progress.hidden = game.level !== 0
   progress.value = game.player.r
   objective.textContent = [
-    exitOpen(game) ? '出口已开启 · 游向光环' : '吞食小鱼，开启出口',
+    exitOpen(game) ? '选择海藻林或外海洋流' : '吞食小鱼，开启两条路线',
     '穿过海藻林 · 长大后绕过窄道',
     exitOpen(game) ? '出口已开启 · 游向光环' : `发光猎物 ${game.glowCaught} / ${glowGoal}`,
+    game.rareCaught ? '已捕获稀有鱼 · 前往微光带' : '顺流追鱼 · 下方沉船可探索',
   ][game.level]
   light.hidden = game.level !== 2
 }
@@ -121,6 +122,7 @@ function reef() {
     ['#238eaa', '#12627c', '#082b3b'],
     ['#387b64', '#164e48', '#092f37'],
     ['#163753', '#10223e', '#080e23'],
+    ['#327ba4', '#16577a', '#10314c'],
   ][game.level]
   water.addColorStop(0, colors[0])
   water.addColorStop(0.45, colors[1])
@@ -219,14 +221,38 @@ function drawDarkness() {
   }
 }
 
-function draw(handTarget: Point | null) {
-  reef()
-  const open = exitOpen(game)
+function drawOcean() {
+  for (const band of currentBands) {
+    ctx.fillStyle = '#96e8ff19'
+    ctx.fillRect(0, band.top, width, band.bottom - band.top)
+    for (let i = 0; i < 17; i++) {
+      const x = (i * 149 + game.elapsed * band.push.x) % (width + 70) - 55
+      const y = band.top + 20 + (i * 37) % (band.bottom - band.top - 40)
+      const slope = band.push.y / band.push.x * 35
+      shape([[x, y], [x + 31, y + slope - 2], [x + 43, y + slope], [x + 31, y + slope + 3]], '#b7f5ff71')
+    }
+  }
+  ctx.fillStyle = '#433c355c'
+  ctx.fillRect(365, 426, 292, height - 426)
+  for (const wall of wreckHull) {
+    ctx.fillStyle = '#533e37'
+    ctx.fillRect(wall.x, wall.y, wall.w, wall.h)
+    ctx.strokeStyle = '#aa856a'
+    ctx.lineWidth = 2
+    ctx.strokeRect(wall.x + 2, wall.y + 2, wall.w - 4, wall.h - 4)
+  }
+  ctx.fillStyle = '#ffe0a7'
+  ctx.font = 'bold 16px system-ui'
+  ctx.textAlign = 'center'
+  ctx.fillText('沉船舷窗', 499, 411)
+}
+
+function drawGate(gate: ReturnType<typeof levelGates>[number], open: boolean) {
   ctx.save()
-  ctx.translate(exit.x, exit.y)
-  ellipse(0, 0, exit.r, exit.r, open ? '#79ffd83d' : '#052c4266')
+  ctx.translate(gate.x, gate.y)
+  ellipse(0, 0, gate.r, gate.r, open ? '#79ffd83d' : '#052c4266')
   ctx.beginPath()
-  ctx.arc(0, 0, exit.r, 0, 2 * Math.PI)
+  ctx.arc(0, 0, gate.r, 0, 2 * Math.PI)
   ctx.setLineDash(open ? [] : [6, 6])
   ctx.lineWidth = 3
   ctx.strokeStyle = open ? '#a0ffdc' : '#a2c7ce'
@@ -235,9 +261,22 @@ function draw(handTarget: Point | null) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#fff'
-  ctx.fillText(open ? '出口' : '未开启', 0, 0)
+  ctx.fillText(gate.label, 0, open ? 0 : -9)
+  if (!open) {
+    ctx.font = '14px system-ui'
+    ctx.fillText('未开启', 0, 12)
+  }
   ctx.restore()
-  for (const fish of game.fish) drawFish(fish)
+}
+
+function draw(handTarget: Point | null) {
+  reef()
+  if (game.level === 3) drawOcean()
+  for (const gate of levelGates(game.level)) drawGate(gate, exitOpen(game))
+  for (const fish of game.fish) {
+    if (fish.rare) ellipse(fish.x, fish.y, fish.r + 9, fish.r + 9, '#ffd98b48')
+    drawFish(fish)
+  }
   if (game.level === 1) drawKelp()
   if (game.level === 2) drawDarkness()
   if (handTarget && game.status === 'playing') {
@@ -253,6 +292,7 @@ let previous = performance.now()
 function frame(now: number) {
   const before = game.player.r
   const caught = game.glowCaught
+  const rare = game.rareCaught
   const handTarget = hand.sample(now)
   if (hand.takePinch()) activateLight(game)
   const steeringByHand = hand.isTrackingMode() && pointer === null
@@ -262,7 +302,7 @@ function frame(now: number) {
     game = nextLevel(game)
     if (pointer === null) target = null
     updateHud()
-  } else if (before !== game.player.r || caught !== game.glowCaught) {
+  } else if (before !== game.player.r || caught !== game.glowCaught || rare !== game.rareCaught) {
     updateHud()
   }
   updateLight()
