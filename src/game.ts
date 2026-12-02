@@ -35,7 +35,7 @@ export const lightDuration = 3
 export const lightCooldown = 6
 
 export type Point = { x: number; y: number }
-export type Species = 'silver' | 'reef' | 'ribbon' | 'torpedo' | 'lantern' | 'jewel'
+export type Species = 'silver' | 'reef' | 'ribbon' | 'torpedo' | 'lantern' | 'jewel' | 'turtle' | 'seahorse' | 'jelly' | 'octopus' | 'shark'
 export type Fish = Point & { r: number; angle: number; color: string; species?: Species }
 type Behavior = 'patrol' | 'school' | 'hunter' | 'rare'
 type WildFish = Fish & {
@@ -54,7 +54,7 @@ type WildFish = Fish & {
   rare?: boolean
 }
 export const fishBodyDepth = 0.61
-export const speciesDepth: Record<Species, number> = { silver: .43, reef: .67, ribbon: .37, torpedo: .48, lantern: .56, jewel: .69 }
+export const speciesDepth: Record<Species, number> = { silver: .43, reef: .67, ribbon: .37, torpedo: .48, lantern: .56, jewel: .69, turtle: .72, seahorse: .64, jelly: .75, octopus: .73, shark: .49 }
 export const biteDuration = 0.32
 export type Status = 'playing' | 'lost' | 'cleared' | 'won'
 
@@ -69,14 +69,14 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     ...[[218, 299], [277, 368], [325, 282], [373, 358], [438, 287], [481, 367], [560, 303], [628, 381], [720, 280], [880, 358], [1050, 250], [1200, 402]]
       .map(([x, y], i) => wild(x, y, 6 + i % 3, i * 1.7, 23, '#a5e8ed', i >= 3 ? 'school' : 'patrol', 'silver')),
     wild(408, 184, 17, 1.5, 79, '#efa76b', 'hunter'),
-    wild(554, 462, 19, 1.2, 53, '#c2a3ee'),
+    wild(554, 462, 19, 1.2, 53, '#78c5a1', 'patrol', 'turtle'),
     wild(765, 227, 24, 3, 64, '#c2a3ee'),
     wild(595, 116, 41, 2, 140, '#e58055'),
     wild(790, 489, 49, 0.4, 126, '#ed8b73'),
   ]
   const forest = [
     ...[[190, 258], [340, 326], [745, 323], [950, 403]].map(([x, y], i) =>
-      wild(x, y, 12 + i % 3, i * 1.4, 26, '#afe2c1', 'school', 'silver')),
+      wild(x, y, 12 + i % 3, i * 1.4, 26, '#afe2c1', 'school', i % 2 ? 'seahorse' : 'silver')),
     wild(238, 211, 15, 0, 34, '#bde59c', 'school', 'silver'),
     wild(270, 406, 18, 1, 28, '#95d7b6', 'patrol', 'ribbon'),
     wild(316, 161, 13, 2, 20, '#a4d497', 'school', 'silver'),
@@ -84,33 +84,34 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     wild(596, 319, 23, 1.2, 29, '#e7bf84'),
     wild(810, 132, 32, 0.8, 43, '#d39d68'),
     wild(715, 227, 62, 2, 128, '#dc866c', 'hunter', 'ribbon'),
-    wild(654, 450, 58, 4, 114, '#e0a277'),
+    wild(654, 450, 58, 4, 114, '#e0a277', 'patrol', 'octopus'),
   ]
   const trench = [
     ...[[285, 230], [498, 391], [755, 276], [985, 384], [1192, 289]].map(([x, y], i) =>
       ({ ...wild(x, y, 12, i * 2, 24, '#baf5ff', 'patrol', 'lantern'), glow: true })),
-    wild(373, 325, 26, 1.4, 32, '#7eadd3'),
+    wild(373, 325, 26, 1.4, 32, '#a5a2d9', 'patrol', 'jelly'),
     wild(686, 388, 33, 2.2, 25, '#8d97d9'),
     wild(438, 128, 63, 1, 100, '#9d68ab'),
-    wild(760, 502, 67, 2, 103, '#a36896'),
+    wild(760, 502, 67, 2, 103, '#a36896', 'patrol', 'octopus'),
   ]
   const ocean = [
     ...[[250, 179], [329, 203], [392, 156], [542, 334], [613, 317], [690, 345], [826, 178], [943, 350], [1130, 217], [1240, 333]]
       .map(([x, y], i) => wild(x, y, 12 + i % 3, i * .45, 40, '#a4e1ed', 'school', 'torpedo')),
-    wild(588, 233, 23, 0, 33, '#e5aa75'),
+    wild(588, 233, 23, 0, 33, '#75bdb1', 'patrol', 'turtle'),
     wild(824, 256, 30, 1.3, 38, '#d7bf93'),
-    wild(685, 169, 61, 1, 111, '#e29b71', 'patrol', 'torpedo'),
-    wild(796, 406, 63, 4, 80, '#e6947c', 'patrol', 'torpedo'),
+    wild(685, 169, 61, 1, 111, '#9ab2cb', 'patrol', 'shark'),
+    wild(796, 406, 63, 4, 80, '#93b8ce', 'patrol', 'shark'),
   ]
   const wreck = [
     ...[[233, 226], [304, 364], [605, 325], [752, 286], [886, 431], [1054, 275], [1230, 386]].map(([x, y], i) =>
       wild(x, y, 12 + i % 4, i * 1.2, 28, '#a6ced5', 'school', 'silver')),
     wild(802, 160, 55, 0, 70, '#b38372', 'hunter', 'torpedo'),
-    wild(1150, 471, 59, 1.7, 70, '#a07785', 'patrol', 'ribbon'),
+    wild(1150, 471, 59, 1.7, 70, '#a07785', 'patrol', 'octopus'),
     { ...wild(499, 524, 16, 1, 22, '#ffd98b', 'rare', 'jewel'), rare: true },
   ]
   const fish = [reef, forest, trench, ocean, wreck][level]
-  const additional = fish.map((original, i) => {
+  const copyRoster = level === 3 ? fish.slice(0, 6) : level === 2 ? fish.filter(original => original.r !== 67) : fish
+  const additional = copyRoster.map((original, i) => {
     const x = 235 + ((width - original.home.x + i * 157) % (width - 270))
     const y = 110 + (original.home.y + i * 49) % (height - 185)
     return original.rare

@@ -234,7 +234,57 @@ const silhouettes = {
   torpedo: { tail: .76, rate: 15, ink: '#d2f4ff', pattern: 'stripe' },
   lantern: { tail: .36, rate: 10, ink: '#c7ffef', pattern: 'spots' },
   jewel: { tail: .66, rate: 13, ink: '#9f5944', pattern: 'spots' },
+  turtle: { tail: .2, rate: 6, ink: '#c6e0a0', pattern: 'spots' },
+  seahorse: { tail: .3, rate: 8, ink: '#e9cc85', pattern: 'bars' },
+  jelly: { tail: .3, rate: 7, ink: '#d7c7ff', pattern: 'spots' },
+  octopus: { tail: .4, rate: 8, ink: '#ffbaa8', pattern: 'spots' },
+  shark: { tail: .74, rate: 9, ink: '#e1f3ff', pattern: 'stripe' },
 } satisfies Record<Species, { tail: number; rate: number; ink: string; pattern: string }>
+
+function drawCreature(fish: Fish, phase: number) {
+  const r = fish.r
+  const species = fish.species
+  if (species === 'turtle') {
+    ctx.rotate(fish.angle)
+    for (const x of [-.41, .42]) {
+      for (const side of [-1, 1]) {
+        ellipse(r * x, r * side * (.56 + .08 * Math.sin(phase)), r * .31, r * .18, '#a3d6ac')
+      }
+    }
+    ellipse(r * .76, 0, r * .29, r * .22, '#a3d6ac')
+    ellipse(-r * .09, 0, r * .83, r * .63, '#367e6d')
+    for (const x of [-.48, -.12, .24]) ellipse(x * r, 0, r * .14, r * .38, '#95ba79')
+  } else if (species === 'seahorse') {
+    ctx.scale(Math.cos(fish.angle) < 0 ? -1 : 1, 1)
+    ctx.beginPath()
+    ctx.moveTo(-r * .22, -r * .55)
+    ctx.bezierCurveTo(-r * .6, r * .11, r * .42, r * .92, r * .3, r * .34)
+    ctx.strokeStyle = '#e4b675'
+    ctx.lineWidth = r * .3
+    ctx.lineCap = 'round'
+    ctx.stroke()
+    ellipse(0, -r * .45, r * .41, r * .25, '#e4b675')
+    ellipse(r * .36, -r * .37, r * .27, r * .11, '#e4b675')
+    ellipse(r * .11, -r * .48, r * .075, r * .075, '#192739')
+  } else if (species === 'jelly' || species === 'octopus') {
+    const jelly = species === 'jelly'
+    for (let i = -3; i <= 3; i++) {
+      const x = i * r * .21
+      ctx.beginPath()
+      ctx.moveTo(x * .6, r * .13)
+      ctx.quadraticCurveTo(x + Math.sin(phase + i) * r * .28, r * .83, x * 1.31, r * (jelly ? .92 : .79))
+      ctx.strokeStyle = jelly ? '#dbcfff97' : '#ca7988'
+      ctx.lineWidth = r * (jelly ? .065 : .17)
+      ctx.lineCap = 'round'
+      ctx.stroke()
+    }
+    ellipse(0, -r * .15, r * (jelly ? .82 : .64), r * .53, jelly ? '#b9a8f3b7' : fish.color)
+    if (!jelly) for (const side of [-1, 1]) ellipse(side * r * .21, -r * .13, r * .09, r * .09, '#fff5d1')
+  } else {
+    return false
+  }
+  return true
+}
 
 function drawFish(fish: Fish, player = false, windingUp = false, tailOnly = false) {
   const r = fish.r
@@ -242,6 +292,10 @@ function drawFish(fish: Fish, player = false, windingUp = false, tailOnly = fals
   const depth = fish.species ? speciesDepth[fish.species] : fishBodyDepth
   ctx.save()
   ctx.translate(fish.x, fish.y)
+  if (!player && !tailOnly && drawCreature(fish, game.elapsed * style.rate + fish.r)) {
+    ctx.restore()
+    return
+  }
   ctx.rotate(fish.angle)
   if (player) ellipse(0, 0, r + 2, r * depth + 2, '#fff2ae')
   const wag = Math.sin(game.elapsed * (windingUp ? 42 : style.rate) + fish.r) * r * (windingUp ? .48 : .14)
@@ -258,7 +312,7 @@ function drawFish(fish: Fish, player = false, windingUp = false, tailOnly = fals
     return
   }
   if (fish.species !== 'silver') {
-    shape([[-r * .57, -r * depth * .6], [-r * .22, -r * (depth + .28)], [r * .33, -r * depth * .8]], fish.color)
+    shape([[-r * .57, -r * depth * .6], [-r * .22, -r * (depth + (fish.species === 'shark' ? .72 : .28))], [r * .33, -r * depth * .8]], fish.color)
   }
   ellipse(0, 0, r, r * depth, fish.color)
   if (!player) {
@@ -363,8 +417,32 @@ function drawOcean() {
 }
 
 function drawWreck() {
-  ctx.fillStyle = '#433c355c'
-  ctx.fillRect(365, 426, 292, height - 426)
+  ctx.save()
+  ctx.globalAlpha = .68
+  const hull = ctx.createLinearGradient(0, 420, 0, 640)
+  hull.addColorStop(0, '#775951')
+  hull.addColorStop(1, '#252e37')
+  ctx.beginPath()
+  ctx.moveTo(344, 463)
+  ctx.lineTo(375, 426)
+  ctx.lineTo(658, 426)
+  ctx.quadraticCurveTo(695, 466, 678, 518)
+  ctx.quadraticCurveTo(648, 622, 559, 632)
+  ctx.lineTo(422, 632)
+  ctx.quadraticCurveTo(360, 604, 344, 463)
+  ctx.fillStyle = hull
+  ctx.fill()
+  ctx.strokeStyle = '#a18470'
+  ctx.lineWidth = 3
+  ctx.stroke()
+  ctx.restore()
+  shape([[404, 427], [414, 367], [469, 367], [476, 392], [456, 426]], '#496064')
+  shape([[583, 426], [586, 365], [590, 365], [593, 426]], '#856c5b')
+  shape([[591, 368], [629, 383], [605, 389], [591, 386]], '#7f6867')
+  for (const x of [410, 447, 553, 594, 640]) {
+    ellipse(x, 478, 13, 13, '#967861')
+    ellipse(x, 478, 9, 9, '#192f3a')
+  }
   ctx.strokeStyle = '#b18b76a6'
   ctx.lineWidth = 4
   ctx.beginPath()
