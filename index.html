@@ -24,10 +24,18 @@
     </div>
     <div class="game-actions">
       <button id="light" type="button" hidden title="也可用拇指和食指捏合">探照</button>
-      <button id="restart" type="button">重开</button>
+      <button id="restart" type="button">结束本轮</button>
       <small id="version" aria-label="游戏版本"></small>
     </div>
   </footer>
+  <dialog id="mode-picker" aria-labelledby="mode-title">
+    <h2 id="mode-title">选择本轮操作方式</h2>
+    <div class="mode-options">
+      <button type="button" data-mode="hand">手势</button>
+      <button type="button" data-mode="mouse">鼠标</button>
+      <button type="button" data-mode="touch">触屏</button>
+    </div>
+  </dialog>
   <dialog id="route-map" aria-labelledby="map-title">
     <div class="map-heading"><h2 id="map-title">关卡路线</h2><form method="dialog"><button type="submit" autofocus>返回水域</button></form></div>
     <div class="route-grid">
@@ -41,7 +49,7 @@
     </div>
     <p id="map-objective"></p>
   </dialog>
-  <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button></div></div>
+  <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button><button id="change-mode" type="button">重新选择模式</button></div></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

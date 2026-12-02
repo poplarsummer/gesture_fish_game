@@ -19,7 +19,11 @@ map.addEventListener('close', () => { target = null })
 const heading = document.querySelector('h1')!
 const light = document.querySelector<HTMLButtonElement>('#light')!
 const replay = result.querySelector('button')!
-const hand = createHandInput(document.querySelector<HTMLButtonElement>('#hand-toggle')!, document.querySelector('#hand-status')!, document.querySelector<HTMLDetailsElement>('#hand-preview')!)
+const handButton = document.querySelector<HTMLButtonElement>('#hand-toggle')!
+const picker = document.querySelector<HTMLDialogElement>('#mode-picker')!
+type Mode = 'hand' | 'mouse' | 'touch'
+let mode: Mode | null = null
+const hand = createHandInput(handButton, document.querySelector('#hand-status')!, document.querySelector<HTMLDetailsElement>('#hand-preview')!)
 let game = createGame()
 let target: Point | null = null
 let pointer: number | null = null
@@ -47,7 +51,8 @@ function aim(event: PointerEvent) {
   }
 }
 canvas.addEventListener('pointerdown', event => {
-  if (event.pointerType !== 'mouse') {
+  if (event.pointerType !== mode) return
+  if (mode === 'touch') {
     if (pointer !== null) return
     pointer = event.pointerId
     canvas.setPointerCapture(pointer)
@@ -55,7 +60,7 @@ canvas.addEventListener('pointerdown', event => {
   aim(event)
 })
 canvas.addEventListener('pointermove', event => {
-  if ((event.pointerType === 'mouse' && pointer === null) || event.pointerId === pointer) aim(event)
+  if (event.pointerType === mode && (mode === 'mouse' || event.pointerId === pointer)) aim(event)
 })
 canvas.addEventListener('pointerleave', event => {
   if (event.pointerType === 'mouse' && pointer === null) target = null
@@ -124,8 +129,31 @@ function restart(level = game.level, entrySize = game.entrySize) {
   updateHud()
   if (fromResult) document.querySelector<HTMLButtonElement>('#restart')!.focus()
 }
-document.querySelector('#restart')!.addEventListener('click', () => restart(0, initialSize))
-replay.addEventListener('click', () => game.status === 'lost' ? restart() : restart(0, initialSize))
+document.querySelector('#restart')!.addEventListener('click', () => {
+  game.status = 'lost'
+  showResult('本轮已结束', '可以重新开始或更换操作模式。', '重新开始')
+})
+picker.addEventListener('cancel', event => event.preventDefault())
+for (const button of picker.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+  button.addEventListener('click', () => {
+    mode = button.dataset.mode as Mode
+    handButton.hidden = mode !== 'hand'
+    document.querySelector('#hand-status')!.textContent = { hand: '正在开启摄像头', mouse: '鼠标模式', touch: '触屏模式' }[mode]
+    picker.close()
+    if (mode === 'hand') hand.start()
+  })
+}
+document.querySelector('#change-mode')!.addEventListener('click', () => {
+  hand.stop()
+  mode = null
+  restart(0, initialSize)
+  picker.showModal()
+})
+replay.addEventListener('click', () => {
+  const retry = replay.textContent === '重试本关'
+  if (retry) restart()
+  else restart(0, initialSize)
+})
 updateHud()
 
 function ellipse(x: number, y: number, rx: number, ry: number, color: string) {
@@ -406,8 +434,19 @@ function draw(handTarget: Point | null) {
 }
 
 let previous = performance.now()
+function showResult(title: string, description: string, action: string) {
+  result.querySelector('h2')!.textContent = title
+  result.querySelector('p')!.textContent = description
+  replay.textContent = action
+  result.hidden = false
+  target = null
+  pointer = null
+  replay.focus()
+}
+
 function frame(now: number) {
-  if (map.open) {
+  if (map.open || !mode) {
+    if (!mode) draw(null)
     previous = now
     requestAnimationFrame(frame)
     return
@@ -415,9 +454,9 @@ function frame(now: number) {
   const before = game.player.r
   const caught = game.glowCaught
   const rare = game.rareCaught
-  const handTarget = hand.sample(now)
+  const handTarget = mode === 'hand' ? hand.sample(now) : null
   if (hand.takePinch()) activateLight(game)
-  const steeringByHand = hand.isTrackingMode() && pointer === null
+  const steeringByHand = mode === 'hand'
   const localTarget = steeringByHand ? handTarget : target
   const worldTarget = localTarget && { x: localTarget.x + cameraX, y: localTarget.y }
   step(game, worldTarget, Math.min((now - previous) / 1000, 0.05), steeringByHand)
@@ -434,12 +473,11 @@ function frame(now: number) {
   draw(pointer === null && handTarget ? { x: handTarget.x + cameraX, y: handTarget.y } : null)
   if (game.status !== 'playing' && result.hidden) {
     const won = game.status === 'won'
-    result.querySelector('h2')!.textContent = won ? '三关通关' : '被大鱼吃掉了'
-    result.querySelector('p')!.textContent = won ? '你找齐了发光猎物，游出了微光带。' : '留意对方鱼身的大小，以及冲刺前快速摆动的尾巴。'
-    replay.textContent = won ? '再玩一次' : '重试本关'
-    result.hidden = false
-    replay.focus()
+    showResult(won ? '三关通关' : '被大鱼吃掉了',
+      won ? '你找齐了发光猎物，游出了微光带。' : '留意对方鱼身的大小，以及冲刺前快速摆动的尾巴。',
+      won ? '再玩一次' : '重试本关')
   }
   requestAnimationFrame(frame)
 }
+picker.showModal()
 requestAnimationFrame(frame)

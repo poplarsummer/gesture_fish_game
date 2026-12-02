@@ -27,7 +27,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
     if (status.textContent !== message) status.textContent = message
   }
 
-  function stop(message = '可用鼠标或触屏操作') {
+  function stop(message = '摄像头已关闭') {
     pinch.reset()
     session?.abort()
     session = null
@@ -49,12 +49,13 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
   }
 
   async function start() {
+    if (session) return
     const current = new AbortController()
     session = current
     button.textContent = '关闭手势'
     button.setAttribute('aria-pressed', 'true')
     report('等待摄像头授权…')
-    let failure = '摄像头不可用，仍可用鼠标或触屏'
+    let failure = '摄像头不可用，可重试摄像头'
     try {
       const input = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -67,7 +68,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
       stream = input
       input.getVideoTracks().forEach(track => {
         track.addEventListener('ended', () => {
-          if (!current.signal.aborted) stop('摄像头已断开，仍可用鼠标或触屏')
+          if (!current.signal.aborted) stop('摄像头已断开，可重试摄像头')
         })
       })
       feed.srcObject = input
@@ -76,7 +77,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
       preview.open = !window.matchMedia('(max-width: 560px)').matches
       await feed.play()
       if (current.signal.aborted) return
-      failure = '手势模型加载失败，仍可用鼠标或触屏'
+      failure = '手势模型加载失败，可重试摄像头'
       report('正在加载手势模型…')
       const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision')
       const files = await FilesetResolver.forVisionTasks(assets + 'wasm')
@@ -126,7 +127,7 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
           lastSeen = now
         }
       } catch {
-        stop('手势识别中断，仍可用鼠标或触屏')
+        stop('手势识别中断，可重试摄像头')
         return null
       }
     }
@@ -139,5 +140,5 @@ export function createHandInput(button: HTMLButtonElement, status: HTMLElement, 
 
   button.addEventListener('click', () => session ? stop() : void start())
   window.addEventListener('pagehide', () => stop())
-  return { sample, takePinch: pinch.take, isTrackingMode: () => detector !== null }
+  return { start, stop, sample, takePinch: pinch.take, isTrackingMode: () => detector !== null }
 }

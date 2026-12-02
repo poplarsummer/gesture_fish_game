@@ -109,6 +109,14 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     wild(1150, 471, 59, 1.7, 70, '#a07785', 'patrol', 'ribbon'),
     { ...wild(499, 524, 16, 1, 22, '#ffd98b', 'rare', 'jewel'), rare: true },
   ]
+  const fish = [reef, forest, trench, ocean, wreck][level]
+  const additional = fish.map((original, i) => {
+    const x = 235 + ((width - original.home.x + i * 157) % (width - 270))
+    const y = 110 + (original.home.y + i * 49) % (height - 185)
+    return original.rare
+      ? wild(x, y, 14, i + .5, 30, '#a6ced5', 'school', 'silver')
+      : { ...wild(x, y, original.r, original.phase + 1, original.range, original.color, original.behavior, original.species), glow: original.glow }
+  })
   return {
     level,
     completed: [] as Level[],
@@ -116,7 +124,7 @@ export function createGame(level: Level = 0, entrySize = initialSize) {
     rareCaught: false,
     entrySize,
     player: { x: 138, y: 320, r: entrySize, angle: 0, color: '#ffd476' } satisfies Fish,
-    fish: [reef, forest, trench, ocean, wreck][level],
+    fish: [...fish, ...additional],
     glowCaught: 0,
     lightReadyAt: 0,
     lightUntil: 0,
