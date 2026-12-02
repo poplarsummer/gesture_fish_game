@@ -23,6 +23,8 @@ const handButton = document.querySelector<HTMLButtonElement>('#hand-toggle')!
 const picker = document.querySelector<HTMLDialogElement>('#mode-picker')!
 type Mode = 'hand' | 'mouse' | 'touch'
 let mode: Mode | null = null
+const countdown = document.querySelector<HTMLElement>('#countdown')!
+let countdownRemaining = 3000
 const hand = createHandInput(handButton, document.querySelector('#hand-status')!, document.querySelector<HTMLDetailsElement>('#hand-preview')!)
 let game = createGame()
 let target: Point | null = null
@@ -119,6 +121,8 @@ light.addEventListener('click', () => activateLight(game))
 
 function restart(level = game.level, entrySize = game.entrySize) {
   const fromResult = result.open
+  countdownRemaining = 3000
+  countdown.hidden = true
   const completed = level === 0 ? [] : game.completed
   game = createGame(level, entrySize)
   game.completed = completed
@@ -600,6 +604,7 @@ function showResult(title: string, description: string, action: string) {
   result.querySelector('h2')!.textContent = title
   result.querySelector('p')!.textContent = description
   replay.textContent = action
+  countdown.hidden = true
   result.showModal()
   target = null
   pointer = null
@@ -613,6 +618,18 @@ function frame(now: number) {
     requestAnimationFrame(frame)
     return
   }
+  if (game.status === 'playing' && countdownRemaining > 0) {
+    const ready = mode !== 'hand' || hand.isTrackingMode()
+    const label = ready ? String(Math.ceil(countdownRemaining / 1000)) : '等待摄像头就绪'
+    if (countdown.textContent !== label) countdown.textContent = label
+    countdown.hidden = false
+    if (ready) countdownRemaining = Math.max(0, countdownRemaining - (now - previous))
+    previous = now
+    draw(null)
+    requestAnimationFrame(frame)
+    return
+  }
+  countdown.hidden = true
   const before = game.player.r
   const caught = game.glowCaught
   const rare = game.rareCaught

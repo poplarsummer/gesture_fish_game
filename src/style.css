@@ -74,3 +74,4 @@ dialog::backdrop { background: #031b26bd }
   .mode-options { grid-template-columns: 1fr; gap: 8px; margin-top: 12px }
   .mode-options button { min-height: 0; padding: 9px 12px; gap: 3px }
 }
+#countdown { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; min-width: 3ch; padding: .25em .45em; border: 1px solid #91e6d477; border-radius: 16px; background: #062d3be8; color: #f2fffc; text-align: center; font-size: clamp(24px, 6vw, 62px); font-weight: 750; white-space: nowrap }
