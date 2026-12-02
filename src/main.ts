@@ -461,6 +461,83 @@ function drawWreck() {
   ctx.fillText(game.level === 3 ? '接触船体 · 进入沉船' : '船舱舷窗', 499, 411)
 }
 
+function drawWreckInterior() {
+  const marginX = viewport.x / viewport.scale
+  const marginY = viewport.y / viewport.scale
+  ctx.fillStyle = '#101e28'
+  ctx.fillRect(-marginX, -marginY, width + 2 * marginX, height + 2 * marginY)
+
+  const wall = ctx.createLinearGradient(0, 0, 0, height)
+  wall.addColorStop(0, '#182e38')
+  wall.addColorStop(.45, '#314850')
+  wall.addColorStop(1, '#222e35')
+  ctx.fillStyle = wall
+  ctx.fillRect(0, 0, width, height)
+
+  ctx.save()
+  ctx.translate(cameraX * .19, 0)
+  for (let x = 90; x < width; x += 245) {
+    const y = 186
+    const glow = ctx.createRadialGradient(x, y, 10, x, y, 132)
+    glow.addColorStop(0, '#609f9e55')
+    glow.addColorStop(1, '#609f9e00')
+    ctx.fillStyle = glow
+    ctx.fillRect(x - 132, y - 132, 264, 264)
+    ellipse(x, y, 40, 40, '#846d59')
+    ellipse(x, y, 34, 34, '#1a313e')
+    ellipse(x, y, 28, 28, '#377683')
+    ellipse(x - 7, y - 8, 12, 4, '#84c6bd88')
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3
+      ellipse(x + Math.cos(angle) * 37, y + Math.sin(angle) * 37, 2, 2, '#c4ac84')
+    }
+    shape([[x - 20, y + 14], [x + 20, y + 14], [x + 100, 540], [x - 33, 540]], '#86d3c516')
+  }
+  ctx.restore()
+
+  ctx.fillStyle = '#554538'
+  ctx.fillRect(0, 0, width, 38)
+  ctx.fillRect(0, height - 18, width, 18)
+  ctx.strokeStyle = '#81695375'
+  ctx.lineWidth = 2
+  for (let y = 62; y < height - 18; y += 44) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(width, y)
+    ctx.stroke()
+  }
+  for (let x = 35; x < width; x += 286) {
+    ctx.beginPath()
+    ctx.moveTo(x + 32, 38)
+    ctx.quadraticCurveTo(x - 49, 311, x + 21, height - 18)
+    ctx.lineWidth = 13
+    ctx.strokeStyle = '#745b488c'
+    ctx.stroke()
+  }
+  for (let i = 0; i < 34; i++) {
+    const x = (i * 137 + game.elapsed * 5) % width
+    const y = 56 + (i * 71) % 545
+    ellipse(x, y, 1.3, 1.3, '#c3d4a94d')
+  }
+
+  // Draw solid partitions directly from the collision geometry.
+  for (const { x, y, w, h } of wreckHull) {
+    ctx.fillStyle = '#5e493d'
+    ctx.fillRect(x, y, w, h)
+    ctx.strokeStyle = '#bc9672'
+    ctx.lineWidth = 2
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2)
+    const horizontal = w > h
+    for (let offset = 9; offset < Math.max(w, h) - 4; offset += 19) {
+      ellipse(x + (horizontal ? offset : w / 2), y + (horizontal ? h / 2 : offset), 2, 2, '#ddbd94')
+    }
+  }
+  ctx.fillStyle = '#f1d9a5'
+  ctx.font = 'bold 16px system-ui'
+  ctx.textAlign = 'center'
+  ctx.fillText('货舱入口', 499, 411)
+}
+
 function drawGate(gate: ReturnType<typeof levelGates>[number], open: boolean) {
   ctx.save()
   ctx.translate(gate.x, gate.y)
@@ -486,9 +563,15 @@ function drawGate(gate: ReturnType<typeof levelGates>[number], open: boolean) {
 function draw(handTarget: Point | null) {
   ctx.save()
   ctx.translate(-cameraX, 0)
-  reef()
-  if (game.level === 3) drawOcean()
-  if (game.level === 3 || game.level === 4) drawWreck()
+  if (game.level === 4) {
+    drawWreckInterior()
+  } else {
+    reef()
+    if (game.level === 3) {
+      drawOcean()
+      drawWreck()
+    }
+  }
   for (const gate of levelGates(game.level)) drawGate(gate, exitOpen(game))
   for (const fish of game.fish) {
     if (fish.rare) ellipse(fish.x, fish.y, fish.r + 9, fish.r + 9, '#ffd98b48')
