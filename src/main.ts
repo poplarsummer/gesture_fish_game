@@ -10,7 +10,7 @@ const size = document.querySelector('#size')!
 const deepSize = document.querySelector<HTMLElement>('#deep-size')!
 const progress = document.querySelector('progress')!
 const objective = document.querySelector('#objective')!
-const result = document.querySelector<HTMLDivElement>('#result')!
+const result = document.querySelector<HTMLDialogElement>('#result')!
 const map = document.querySelector<HTMLDialogElement>('#route-map')!
 const mapObjective = document.querySelector('#map-objective')!
 const nodes = [...map.querySelectorAll<HTMLElement>('[data-region]')]
@@ -118,14 +118,14 @@ function updateLight() {
 light.addEventListener('click', () => activateLight(game))
 
 function restart(level = game.level, entrySize = game.entrySize) {
-  const fromResult = !result.hidden
+  const fromResult = result.open
   const completed = level === 0 ? [] : game.completed
   game = createGame(level, entrySize)
   game.completed = completed
   cameraX = 0
   target = null
   pointer = null
-  result.hidden = true
+  if (fromResult) result.close()
   updateHud()
   if (fromResult) document.querySelector<HTMLButtonElement>('#restart')!.focus()
 }
@@ -134,6 +134,7 @@ document.querySelector('#restart')!.addEventListener('click', () => {
   showResult('本轮已结束', '可以重新开始或更换操作模式。', '重新开始')
 })
 picker.addEventListener('cancel', event => event.preventDefault())
+result.addEventListener('cancel', event => event.preventDefault())
 for (const button of picker.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
   button.addEventListener('click', () => {
     mode = button.dataset.mode as Mode
@@ -438,7 +439,7 @@ function showResult(title: string, description: string, action: string) {
   result.querySelector('h2')!.textContent = title
   result.querySelector('p')!.textContent = description
   replay.textContent = action
-  result.hidden = false
+  result.showModal()
   target = null
   pointer = null
   replay.focus()
@@ -471,7 +472,7 @@ function frame(now: number) {
   updateLight()
   cameraX = Math.max(0, Math.min(width - viewWidth, game.player.x - viewWidth / 2))
   draw(pointer === null && handTarget ? { x: handTarget.x + cameraX, y: handTarget.y } : null)
-  if (game.status !== 'playing' && result.hidden) {
+  if (game.status !== 'playing' && !result.open) {
     const won = game.status === 'won'
     showResult(won ? '三关通关' : '被大鱼吃掉了',
       won ? '你找齐了发光猎物，游出了微光带。' : '留意对方鱼身的大小，以及冲刺前快速摆动的尾巴。',

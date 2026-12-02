@@ -1,6 +1,6 @@
 {
   "name": "gesture-fish-game",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

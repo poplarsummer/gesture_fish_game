@@ -28,12 +28,15 @@
       <small id="version" aria-label="游戏版本"></small>
     </div>
   </footer>
-  <dialog id="mode-picker" aria-labelledby="mode-title">
-    <h2 id="mode-title">选择本轮操作方式</h2>
+  <dialog id="mode-picker" class="game-dialog" aria-labelledby="mode-title" aria-describedby="mode-note">
+    <div class="start-heading">
+      <h2 id="mode-title">选择操作方式</h2>
+      <p id="mode-note">选定后开始游戏，本轮过程中保持该模式。</p>
+    </div>
     <div class="mode-options">
-      <button type="button" data-mode="hand">手势</button>
-      <button type="button" data-mode="mouse">鼠标</button>
-      <button type="button" data-mode="touch">触屏</button>
+      <button type="button" data-mode="hand"><strong>手势</strong><span>食指指向目标，捏合开探照灯</span><small>需要摄像头</small></button>
+      <button type="button" data-mode="mouse"><strong>鼠标</strong><span>移动光标，引导小鱼游动</span></button>
+      <button type="button" data-mode="touch"><strong>触屏</strong><span>按住并拖动手指，引导小鱼游动</span></button>
     </div>
   </dialog>
   <dialog id="route-map" aria-labelledby="map-title">
@@ -49,7 +52,14 @@
     </div>
     <p id="map-objective"></p>
   </dialog>
-  <div id="result" hidden><div class="panel"><h2></h2><p></p><button type="button">再玩一次</button><button id="change-mode" type="button">重新选择模式</button></div></div>
+  <dialog id="result" class="game-dialog" aria-labelledby="result-title" aria-describedby="result-note">
+    <h2 id="result-title"></h2>
+    <p id="result-note"></p>
+    <div class="result-actions">
+      <button type="button" autofocus>再玩一次</button>
+      <button id="change-mode" type="button">选择操作方式</button>
+    </div>
+  </dialog>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>
