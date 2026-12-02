@@ -10,10 +10,10 @@ export function createPinch() {
       const palm = Math.max(distance(points[0], points[9]), distance(points[5], points[17]))
       if (palm < 0.02) return
       const ratio = distance(points[4], points[8]) / palm
-      if (ratio <= 0.43 && !closed) {
+      if (ratio <= 0.50 && !closed) {
         closed = true
         triggered = true
-      } else if (ratio >= 0.56) {
+      } else if (ratio >= 0.62) {
         closed = false
       }
     },
